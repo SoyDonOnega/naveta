@@ -59,7 +59,7 @@ Open Claude Code on the folder that holds your notes and say:
 
 > Set up naveta from https://github.com/SoyDonOnega/naveta following its SETUP_AGENT.md
 
-It finds your vaults, asks the order of the desks, installs Naveta and checks your notes before the first edit.
+It finds your vaults, asks the order of the desks, installs Naveta and the `/naveta` skill, and checks your notes before the first edit.
 
 ### By hand
 
@@ -77,7 +77,16 @@ The setup asks three things:
 2. **Order of the desks.**
 3. **Folder you open in Claude Code.** It writes a `naveta` entry into that folder's `.claude/launch.json`.
 
-Then, in Claude Code: *"Start naveta and open it in the browser pane"*. Or run `npm start` and open `http://127.0.0.1:4321` in any browser.
+The setup also installs the `/naveta` skill in that folder. Then, in Claude Code:
+
+| You type | Naveta |
+|---|---|
+| `/naveta` | opens in the browser pane, beside the chat |
+| `/naveta tortilla` | opens the note that matches *tortilla*, on its own desk |
+| `/naveta make Home warmer and call it Casa` | changes how that desk looks (see below) |
+| `/naveta setup` | runs the setup again |
+
+Or run `npm start` and open `http://127.0.0.1:4321` in any browser.
 
 Without questions: `npm run setup -- --root ~/Notes --project ~/Notes --yes`
 
@@ -94,7 +103,7 @@ How fast other devices see a change depends on that sync service, not on Naveta.
 
 ## Make it yours: just ask
 
-There is no settings screen. You change Naveta by asking Claude, in plain words, in the Claude Code session where Naveta runs:
+There is no settings screen. You change Naveta by asking Claude, in plain words: with `/naveta <what you want>` or just in the chat of the session where Naveta runs:
 
 > Call the Work vault "Office" and put it first.
 

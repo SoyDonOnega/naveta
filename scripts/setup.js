@@ -10,7 +10,7 @@
 //            in it, or a single vault (a folder with .obsidian/ inside)
 // --project  the folder you open in Claude Code; .claude/launch.json goes there
 //            (defaults to --root)
-import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, readdir, stat, mkdir, copyFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, dirname, basename, resolve } from 'node:path'
 import { homedir } from 'node:os'
@@ -97,9 +97,18 @@ await mkdir(dirname(launchPath), { recursive: true })
 await writeFile(launchPath, `${JSON.stringify(launch, null, 2)}\n`)
 console.log(`Wrote ${launchPath}`)
 
+// 5. The /naveta skill, next to the launch entry it reads.
+const skillFrom = join(HERE, 'skills', 'naveta')
+const skillTo = join(project, '.claude', 'skills', 'naveta')
+await mkdir(skillTo, { recursive: true })
+for (const f of await readdir(skillFrom)) await copyFile(join(skillFrom, f), join(skillTo, f))
+console.log(`Installed the /naveta skill in ${skillTo}`)
+
 rl.close()
 console.log(`
-Done. In Claude Code (desktop app), opened on ${project}, ask:
-  "Start naveta and open it in the browser pane"
+Done. In Claude Code (desktop app), opened on ${project}, type:
+  /naveta              open it in the browser pane
+  /naveta tortilla     open the note that matches "tortilla"
+  /naveta make Home warmer   change how a desk looks
 Or run it yourself:  npm start   then open http://127.0.0.1:${port}
 `)

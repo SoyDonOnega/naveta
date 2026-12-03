@@ -29,6 +29,8 @@ cd ~/naveta && npm run setup -- --root "<vault folder>" --project "<folder Claud
 
 If they chose an order other than alphabetical, edit `"vaults"` in `~/naveta/naveta.config.json` to that order.
 
+The setup also installs the `/naveta` skill in `<folder Claude Code is open on>/.claude/skills/naveta/`. It shows up in the slash menu after a new session.
+
 ## 4. Check before the first edit
 
 - Start it with the preview tool, `preview_start` with name `naveta`, which the setup added to `.claude/launch.json`. Restart the session first if the name is not found.
@@ -36,7 +38,7 @@ If they chose an order other than alphabetical, edit `"vaults"` in `~/naveta/nav
 
 ## 5. Show them how it works
 
-In two or three lines:
+In two or three lines, starting with `/naveta` (open it), `/naveta <note>` (open a note) and `/naveta <change>` (change the look):
 
 - swipe sideways with two fingers, or `Cmd+1`…`Cmd+9`, to change vault;
 - move the pointer to the left edge for the sidebar (`Cmd+Option+S` pins it);
