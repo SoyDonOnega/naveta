@@ -4,7 +4,8 @@
 import { createServer } from 'node:http'
 import { readFile, writeFile, stat, readdir, realpath, mkdir, copyFile, rename } from 'node:fs/promises'
 import { join, extname, basename, dirname, sep, isAbsolute, resolve } from 'node:path'
-import { tmpdir } from 'node:os'
+import { tmpdir, platform } from 'node:os'
+import { execFile } from 'node:child_process'
 
 const HERE = dirname(new URL(import.meta.url).pathname)
 const PUBLIC = join(HERE, 'public')
@@ -104,6 +105,15 @@ function trashDir(vault) {
   return join(ROOT, vault, '.trash')
 }
 
+// Hand a file to the operating system: reveal it in the file manager, or open
+// it in its default app. Local only; nothing is sent anywhere.
+function osOpen(target, reveal) {
+  const os = platform()
+  if (os === 'darwin') execFile('open', reveal ? ['-R', target] : [target], () => {})
+  else if (os === 'win32') execFile('explorer', reveal ? [`/select,${target}`] : [target], () => {})
+  else execFile('xdg-open', [reveal ? dirname(target) : target], () => {})
+}
+
 const send = (res, code, body, type = 'application/json') => {
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' })
   res.end(type === 'application/json' ? JSON.stringify(body) : body)
@@ -194,6 +204,34 @@ createServer(async (req, res) => {
       if (await exists(dst)) throw new Error('something with that name is already there')
       await rename(src, dst)
       return send(res, 200, { path: to })
+    }
+
+    // Duplicate a note next to itself: "Name 1.md", "Name 2.md"...
+    if (url.pathname === '/api/duplicate' && req.method === 'POST') {
+      const { path } = await json()
+      const src = await inside(path)
+      const base = path.slice(0, -3)
+      let n = 1
+      let rel = `${base} ${n}.md`
+      while (await exists(await inside(rel, { mustExist: false }))) rel = `${base} ${++n}.md`
+      await copyFile(src, await inside(rel, { mustExist: false }))
+      return send(res, 200, { path: rel })
+    }
+
+    // Reveal a note or folder in the file manager, or open a note in its default app.
+    if (url.pathname === '/api/reveal' && req.method === 'POST') {
+      const { path, open } = await json()
+      const isNote = extname(path).toLowerCase() === '.md'
+      const real = await inside(path, { kind: isNote ? 'note' : 'dir' })
+      osOpen(real, !open)
+      return send(res, 200, { ok: true })
+    }
+
+    // The absolute path on disk, for "Copy path".
+    if (url.pathname === '/api/abs' && req.method === 'GET') {
+      const path = url.searchParams.get('path')
+      const isNote = extname(path).toLowerCase() === '.md'
+      return send(res, 200, { abs: await inside(path, { kind: isNote ? 'note' : 'dir' }) })
     }
 
     // Move to trash: never deleted, only moved (see trashDir).

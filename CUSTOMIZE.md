@@ -60,7 +60,7 @@ window.naveta.active        // the desk in view: .vault, .label, .theme (.tone, 
 window.naveta.toast('Saved') // a short message at the bottom
 ```
 
-Pages are in `.desk[data-vault="<name>"]`; the editable text is `.ProseMirror`; the top bar is `#visor` (`.vw` vault, `.f` folder, `.n` note). The page body carries the desk in view as `body[data-desk="<name>"]`, so the top bar can be styled per desk: `body[data-desk="Work"] #visor { ... }`.
+Pages are in `.desk[data-vault="<name>"]`; the editable text is `.ProseMirror`; the top bar is `#visor` (`.vw` vault, `.f` folder, `.n` note); the tab strip is `#tabs` (`.tab`, `.tab.on` for the one in view). The page body carries the desk in view as `body[data-desk="<name>"]`, so the top bar can be styled per desk: `body[data-desk="Work"] #visor { ... }`.
 
 ## Reference looks
 

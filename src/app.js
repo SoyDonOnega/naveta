@@ -136,7 +136,11 @@ const remembered = JSON.parse(localStorage.getItem('desks') ?? '{}')
 const remember = () =>
   localStorage.setItem(
     'desks',
-    JSON.stringify({ active, paths: Object.fromEntries(desks.map(d => [d.vault, d.path])) }),
+    JSON.stringify({
+      active,
+      paths: Object.fromEntries(desks.map(d => [d.vault, d.path])),
+      tabs: Object.fromEntries(desks.map(d => [d.vault, { list: d.tabs, cur: d.cur }])),
+    }),
   )
 
 const DESK = `
@@ -183,7 +187,7 @@ function themeFor(index, settings) {
 
 class Desk {
   constructor(index, vault, settings = {}) {
-    Object.assign(this, { index, vault: vault.name, node: vault, path: null, crepe: null, timer: null, back: [], fwd: [] })
+    Object.assign(this, { index, vault: vault.name, node: vault, path: null, crepe: null, timer: null, back: [], fwd: [], tabs: [], cur: 0, scrolls: {} })
     const el = document.createElement('section')
     el.className = 'desk'
     el.dataset.vault = vault.name
@@ -253,11 +257,7 @@ class Desk {
     try {
       await this.flush()
       await api('/api/rename', { from: path, to })
-      const moved = p => (p === path ? to : p?.startsWith(`${path}/`) ? to + p.slice(path.length) : p)
-      this.back = this.back.map(moved)
-      this.fwd = this.fwd.map(moved)
-      await refreshTree()
-      if (this.path && moved(this.path) !== this.path) await this.open(moved(this.path))
+      await this.followMove(path, to)
     } catch (err) {
       toast(err.message)
     }
@@ -271,16 +271,84 @@ class Desk {
       const gone = p => p === path || p?.startsWith(`${path}/`)
       this.back = this.back.filter(p => !gone(p))
       this.fwd = this.fwd.filter(p => !gone(p))
-      if (gone(this.path)) await this.close()
+      const wasOpen = gone(this.path)
+      const keep = this.tabs.filter(p => !gone(p))
+      this.cur = Math.max(0, Math.min(this.cur - this.tabs.slice(0, this.cur).filter(gone).length, keep.length - 1))
+      this.tabs = keep
+      if (wasOpen) {
+        if (this.tabs.length) await this.open(this.tabs[this.cur])
+        else await this.close()
+      }
+      renderTabs()
       await refreshTree()
     } catch (err) {
       toast(err.message)
     }
   }
+  // After a rename or a move: every place that knew the old path gets the new one.
+  async followMove(from, to) {
+    const moved = p => (p === from ? to : p?.startsWith(`${from}/`) ? to + p.slice(from.length) : p)
+    this.back = this.back.map(moved)
+    this.fwd = this.fwd.map(moved)
+    this.tabs = this.tabs.map(moved)
+    await refreshTree()
+    if (this.path && moved(this.path) !== this.path) await this.open(moved(this.path))
+    renderTabs()
+  }
+  async moveItem(path) {
+    const folder = await pickFolder(this, path)
+    if (folder === null) return
+    const to = `${folder}/${path.split('/').pop()}`
+    if (to === path) return
+    try {
+      await this.flush()
+      await api('/api/rename', { from: path, to })
+      await this.followMove(path, to)
+    } catch (err) {
+      toast(err.message)
+    }
+  }
+  async duplicateItem(path) {
+    try {
+      const { path: copy } = await api('/api/duplicate', { path })
+      await refreshTree()
+      await this.openInNewTab(copy)
+    } catch (err) {
+      toast(err.message)
+    }
+  }
+  async copyPath(path, how) {
+    let text = path.slice(this.vault.length + 1)
+    if (how === 'full') text = (await (await fetch(`/api/abs?path=${encodeURIComponent(path)}`)).json()).abs
+    if (how === 'link') text = `[[${path.split('/').pop().replace(/\.md$/, '')}]]`
+    // The modern clipboard can be blocked inside an embedded browser; fall back
+    // to a hidden text field and the copy command.
+    const fallback = () => {
+      const t = document.createElement('textarea')
+      t.value = text
+      t.style.cssText = 'position:fixed;opacity:0;left:-9999px'
+      document.body.append(t)
+      t.select()
+      const ok = document.execCommand('copy')
+      t.remove()
+      return ok
+    }
+    let ok = false
+    try {
+      await navigator.clipboard.writeText(text)
+      ok = true
+    } catch {
+      ok = fallback()
+    }
+    toast(ok ? 'Copied' : 'Could not copy')
+  }
   async close() {
     if (this.crepe) await this.crepe.destroy()
     this.crepe = null
     this.path = null
+    this.tabs = []
+    this.cur = 0
+    renderTabs()
     this.q('.editor').replaceChildren()
     this.q('.empty').hidden = false
     this.banner(null)
@@ -292,15 +360,48 @@ class Desk {
     const s = ev.target.closest('.tree summary')
     if (!ev.target.closest('.tree') && !ev.target.closest('.side-actions')) return
     ev.preventDefault()
-    const path = a?.dataset.path ?? s?.parentElement.dataset.path ?? null
-    const folder = path ? (a ? path.split('/').slice(0, -1).join('/') : path) : this.vault
-    const items = [
-      ['New note', () => this.newItem('note', folder)],
-      ['New folder', () => this.newItem('folder', folder)],
-    ]
-    if (path) {
-      items.push(null, ['Rename', () => this.renameItem(path)])
-      items.push(null, ['Move to trash', () => this.trashItem(path)])
+    const reveal = /Mac/.test(navigator.platform) ? 'Reveal in Finder' : 'Show in folder'
+    const copy = path => ['Copy path', [
+      ['Path in the vault', () => this.copyPath(path, 'vault')],
+      ['Full path', () => this.copyPath(path, 'full')],
+      ['Link [[...]]', () => this.copyPath(path, 'link')],
+    ]]
+    let items
+    if (a) {
+      // A note: what you do with a note, nothing about creating new ones.
+      const path = a.dataset.path
+      items = [
+        ['Open in new tab', () => this.openInNewTab(path)],
+        null,
+        ['Duplicate', () => this.duplicateItem(path)],
+        ['Move to…', () => this.moveItem(path)],
+        null,
+        copy(path),
+        null,
+        ['Open in default app', () => api('/api/reveal', { path, open: true }).catch(e => toast(e.message))],
+        [reveal, () => api('/api/reveal', { path }).catch(e => toast(e.message))],
+        null,
+        ['Rename…', () => this.renameItem(path)],
+        ['Delete', () => this.trashItem(path)],
+      ]
+    } else if (s) {
+      const path = s.parentElement.dataset.path
+      items = [
+        ['New note', () => this.newItem('note', path)],
+        ['New folder', () => this.newItem('folder', path)],
+        null,
+        ['Move to…', () => this.moveItem(path)],
+        copy(path),
+        [reveal, () => api('/api/reveal', { path }).catch(e => toast(e.message))],
+        null,
+        ['Rename…', () => this.renameItem(path)],
+        ['Delete', () => this.trashItem(path)],
+      ]
+    } else {
+      items = [
+        ['New note', () => this.newItem('note', this.vault)],
+        ['New folder', () => this.newItem('folder', this.vault)],
+      ]
     }
     menu(ev.clientX, ev.clientY, items)
   }
@@ -357,7 +458,7 @@ class Desk {
       a.dataset.path = n.path
       a.onclick = ev => {
         ev.preventDefault()
-        this.go(n.path)
+        ev.metaKey ? this.openInNewTab(n.path) : this.go(n.path)
       }
       return a
     }
@@ -406,7 +507,7 @@ class Desk {
       a.href = `/?p=${encodeURIComponent(path)}`
       a.onclick = e => {
         e.preventDefault()
-        this.go(path)
+        e.metaKey ? this.openInNewTab(path) : this.go(path)
       }
       nav.append(a)
       if (nav.childElementCount >= 200) break
@@ -421,10 +522,51 @@ class Desk {
       return owner.go(path)
     }
     if (path === this.path) return
+    const open = this.tabs.indexOf(path)
+    if (open !== -1) return this.switchTab(open) // already in a tab: go there
     await this.flush()
     if (this.path) this.back.push(this.path)
     this.fwd.length = 0
     await this.open(path)
+  }
+
+  // --- tabs: each desk keeps its own; one tab shows no strip
+  async openInNewTab(path) {
+    const owner = desks.find(d => path.startsWith(`${d.vault}/`))
+    if (owner && owner !== this) {
+      show(owner.index, owner.index > this.index ? 1 : -1)
+      return owner.openInNewTab(path)
+    }
+    const open = this.tabs.indexOf(path)
+    if (open !== -1) return this.switchTab(open)
+    await this.flush()
+    if (this.path) this.scrolls[this.path] = this.q('.main').scrollTop
+    if (this.tabs.length === 0) this.tabs = [path]
+    else this.tabs.splice(this.cur + 1, 0, path)
+    this.cur = this.tabs.indexOf(path)
+    await this.open(path)
+  }
+  async switchTab(i) {
+    if (i < 0 || i >= this.tabs.length || (i === this.cur && this.tabs[i] === this.path)) return
+    await this.flush()
+    if (this.path) this.scrolls[this.path] = this.q('.main').scrollTop
+    this.cur = i
+    await this.open(this.tabs[i])
+    this.q('.main').scrollTop = this.scrolls[this.tabs[i]] ?? 0
+  }
+  async closeTab(i) {
+    if (i < 0 || i >= this.tabs.length) return
+    if (i === this.cur) await this.flush()
+    this.tabs.splice(i, 1)
+    if (this.tabs.length === 0) return this.close()
+    if (i < this.cur || this.cur >= this.tabs.length) this.cur = Math.max(0, this.cur - 1)
+    if (this.tabs[this.cur] !== this.path) {
+      await this.open(this.tabs[this.cur])
+      this.q('.main').scrollTop = this.scrolls[this.tabs[this.cur]] ?? 0
+    } else {
+      renderTabs()
+      remember()
+    }
   }
   async step(from, to) {
     const path = from.pop()
@@ -441,7 +583,7 @@ class Desk {
     if (m) {
       ev.preventDefault()
       const path = resolve(decodeURIComponent(m[2]), this.path)
-      if (path) this.go(path)
+      if (path) ev.metaKey ? this.openInNewTab(path) : this.go(path)
       else this.status('note not found')
     } else if (ev.metaKey && /^https?:/.test(href)) {
       ev.preventDefault()
@@ -480,6 +622,9 @@ class Desk {
     const lead = rest.match(/^\s*/)[0] // blank lines after the frontmatter stay as they are
     const bodyMd = rest.slice(lead.length).replace(/\s+$/, '')
     Object.assign(this, { path, saved: text, mtimeMs, front: (m ? m[0] : '') + lead, body: bodyMd })
+    if (this.tabs.length === 0) ((this.tabs = [path]), (this.cur = 0))
+    else this.tabs[this.cur] = path
+    if (this.index === active) renderTabs()
     this.reveal(path)
     emit('open', { desk: this, path })
     if (this.index === active) syncUrl()
@@ -612,6 +757,7 @@ function show(i, dir = 0, animate = true) {
   }
   document.body.dataset.desk = desks[next].vault // lets custom.css style the top bar per desk
   rollVisor(desks[next], animate ? dir : 0)
+  renderTabs()
   syncUrl()
   remember()
   emit('desk', { desk: desks[next], index: next })
@@ -808,13 +954,23 @@ function openSwitcher() {
 // Shortcuts. Claude's own menus already use Cmd+K (command palette) and Cmd+\
 // (close pane), so ours live under Cmd+Option, which Claude leaves free:
 // Cmd+1..9 go to a desk, Cmd+Option+K find a note, Cmd+Option+N new note,
-// Cmd+Option+F new folder, Cmd+Option+S pin the sidebar.
+// Cmd+Option+F new folder, Cmd+Option+S pin the sidebar, Cmd+Option+Left/Right
+// previous/next tab, Cmd+Option+W close the tab.
 // (in the folder of the note you are on).
 window.addEventListener('keydown', ev => {
   if (!(ev.metaKey || ev.ctrlKey)) return
   if (!ev.altKey && /^[1-9]$/.test(ev.key) && Number(ev.key) <= desks.length) {
     ev.preventDefault()
     show(Number(ev.key) - 1, 0, false) // keyboard: instant, it is used many times a day
+  } else if (ev.altKey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+    const d = desks[active]
+    if (d.tabs.length < 2) return
+    ev.preventDefault()
+    const n = d.tabs.length
+    d.switchTab((d.cur + (ev.key === 'ArrowRight' ? 1 : -1) + n) % n)
+  } else if (ev.altKey && ev.code === 'KeyW') {
+    ev.preventDefault()
+    desks[active].closeTab(desks[active].cur)
   } else if (ev.altKey && ev.code === 'KeyK') {
     ev.preventDefault()
     openSwitcher()
@@ -927,27 +1083,120 @@ function confirmBox(text) {
 }
 
 // Right-click menu. items: [label, fn] or null for a divider.
-function menu(x, y, items) {
-  document.querySelectorAll('.ctx').forEach(m => m.remove())
+// Right-click menu. items: [label, fn], [label, subItems] for a submenu, or null for a divider.
+function menu(x, y, items, parent = null) {
+  if (!parent) document.querySelectorAll('.ctx').forEach(m => m.remove())
   const m = document.createElement('div')
-  m.className = 'ctx'
+  m.className = parent ? 'ctx sub' : 'ctx'
+  const closeAll = () => document.querySelectorAll('.ctx').forEach(c => c.remove())
   for (const it of items) {
     if (it === null) {
-      m.append(Object.assign(document.createElement('hr')))
+      m.append(document.createElement('hr'))
       continue
     }
     const b = document.createElement('button')
     b.textContent = it[0]
-    b.onclick = () => {
-      m.remove()
-      it[1]()
+    if (Array.isArray(it[1])) {
+      b.classList.add('has-sub')
+      const open = () => {
+        m.querySelectorAll('.ctx.sub').forEach(c => c.remove())
+        document.querySelectorAll('.ctx.sub').forEach(c => c.remove())
+        const r = b.getBoundingClientRect()
+        menu(r.right - 4, r.top - 4, it[1], m)
+      }
+      b.onmouseenter = open
+      b.onclick = open
+    } else {
+      b.onmouseenter = () => !parent && document.querySelectorAll('.ctx.sub').forEach(c => c.remove())
+      b.onclick = () => {
+        closeAll()
+        it[1]()
+      }
     }
     m.append(b)
   }
   document.body.append(m)
-  m.style.left = `${Math.min(x, innerWidth - m.offsetWidth - 8)}px`
-  m.style.top = `${Math.min(y, innerHeight - m.offsetHeight - 8)}px`
-  setTimeout(() => window.addEventListener('pointerdown', ev => !m.contains(ev.target) && m.remove(), { once: true }))
+  const left = x + m.offsetWidth > innerWidth - 8 && parent ? parent.getBoundingClientRect().left - m.offsetWidth + 4 : Math.min(x, innerWidth - m.offsetWidth - 8)
+  m.style.left = `${Math.max(8, left)}px`
+  m.style.top = `${Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8))}px`
+  if (!parent) setTimeout(() => window.addEventListener('pointerdown', function away(ev) {
+    if ([...document.querySelectorAll('.ctx')].some(c => c.contains(ev.target))) return
+    closeAll()
+    window.removeEventListener('pointerdown', away)
+  }))
+}
+
+// "Move to...": pick a folder of the same vault (type to filter, arrows, Enter).
+function pickFolder(desk, path) {
+  return new Promise(done => {
+    const folders = [desk.vault]
+    const walk = n => n.children?.forEach(c => c.children && (folders.push(c.path), walk(c)))
+    walk(desk.node)
+    const here = path.split('/').slice(0, -1).join('/')
+    const o = overlay(`<div class="label">Move “${path.split('/').pop().replace(/\.md$/, '')}” to</div>
+      <input type="text" placeholder="Type a folder"><div class="results"></div>
+      <div class="hint">↑↓ to choose · Enter to move · Esc to cancel</div>`)
+    o.querySelector('.modal').classList.add('switcher')
+    const input = o.querySelector('input')
+    const list = o.querySelector('.results')
+    let hits = []
+    let sel = 0
+    const end = v => ((o.remove()), done(v))
+    const draw = () => {
+      const q = input.value.trim().toLowerCase()
+      hits = folders.filter(f => f !== here && f !== path && !f.startsWith(`${path}/`) && f.toLowerCase().includes(q)).slice(0, 12)
+      sel = Math.min(sel, Math.max(0, hits.length - 1))
+      list.replaceChildren(...hits.map((f, k) => {
+        const row = document.createElement('button')
+        row.className = k === sel ? 'hit on' : 'hit'
+        row.innerHTML = '<span class="n"></span>'
+        row.querySelector('.n').textContent = f === desk.vault ? `${desk.label} (top)` : f.slice(desk.vault.length + 1)
+        row.onclick = () => end(f)
+        return row
+      }))
+    }
+    input.oninput = () => ((sel = 0), draw())
+    input.onkeydown = ev => {
+      if (ev.key === 'ArrowDown') ((sel = Math.min(sel + 1, hits.length - 1)), draw(), ev.preventDefault())
+      if (ev.key === 'ArrowUp') ((sel = Math.max(sel - 1, 0)), draw(), ev.preventDefault())
+      if (ev.key === 'Enter' && hits[sel]) end(hits[sel])
+      if (ev.key === 'Escape') end(null)
+    }
+    o.onclick = ev => ev.target === o && end(null)
+    draw()
+    input.focus()
+  })
+}
+
+// --- the tab strip: the open notes of the desk in view, under the top bar.
+// Shown only with two or more tabs. Click to switch, the cross or a middle
+// click to close; Cmd+Option+Left/Right to move, Cmd+Option+W to close.
+function renderTabs() {
+  const strip = $('tabs')
+  const d = desks[active]
+  if (!strip || !d) return
+  const show = d.tabs.length > 1
+  strip.hidden = !show
+  document.body.classList.toggle('has-tabs', show)
+  if (!show) return strip.replaceChildren()
+  strip.style.setProperty('--t', d.theme.tone)
+  strip.replaceChildren(...d.tabs.map((path, i) => {
+    const t = document.createElement('div')
+    t.className = i === d.cur ? 'tab on' : 'tab'
+    t.title = path.slice(d.vault.length + 1, -3)
+    const name = document.createElement('button')
+    name.className = 'nm'
+    name.textContent = path.split('/').pop().slice(0, -3)
+    name.onclick = () => d.switchTab(i)
+    const x = document.createElement('button')
+    x.className = 'x'
+    x.textContent = '×'
+    x.title = 'Close tab: ⌘⌥W'
+    x.onclick = () => d.closeTab(i)
+    t.onauxclick = ev => ev.button === 1 && d.closeTab(i)
+    t.append(name, x)
+    return t
+  }))
 }
 
 // --- extension hook: custom/custom.js gets window.naveta ------------------
@@ -995,11 +1244,19 @@ active = startDesk !== -1 ? startDesk : Math.min(remembered.active ?? 0, desks.l
 show(active, 0, false)
 await Promise.all(
   desks.map(d => {
-    const p = startPath?.startsWith(`${d.vault}/`) ? startPath : remembered.paths?.[d.vault]
+    const saved = remembered.tabs?.[d.vault]
+    if (saved?.list?.length) {
+      d.tabs = saved.list.filter(p => state.byName.has(p.split('/').pop().slice(0, -3).toLowerCase()))
+      d.cur = Math.min(saved.cur ?? 0, Math.max(0, d.tabs.length - 1))
+    }
+    let p = startPath?.startsWith(`${d.vault}/`) ? startPath : (d.tabs[d.cur] ?? remembered.paths?.[d.vault])
+    if (p && d.tabs.length && !d.tabs.includes(p)) d.tabs[d.cur] = p
+    else if (p && d.tabs.includes(p)) d.cur = d.tabs.indexOf(p)
     return p ? d.open(p).catch(() => {}) : null
   }),
 )
 syncUrl()
+renderTabs()
 
 // Live sync with the vaults on disk (Obsidian, Google Drive, the iPad, Claude):
 // every 1.5 s, and at once when the window comes back, check the folder tree and
