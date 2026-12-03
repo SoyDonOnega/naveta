@@ -3,6 +3,8 @@
 // or folder sent to the trash is moved to the trash folder.
 import { createServer } from 'node:http'
 import { readFile, writeFile, stat, readdir, realpath, mkdir, copyFile, rename } from 'node:fs/promises'
+import { watch } from 'node:fs'
+import { brotliCompressSync, constants as Z } from 'node:zlib'
 import { join, extname, basename, dirname, sep, isAbsolute, resolve } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { execFile } from 'node:child_process'
@@ -98,6 +100,71 @@ async function tree() {
   return out
 }
 
+// The folder tree, kept in memory with a short hash of it, and walked again only
+// after the watcher below saw something change (or a page asks for a fresh look).
+let treeCache = null
+function cachedTree(fresh = false) {
+  if (fresh || !treeCache) {
+    treeCache = tree().then(t => {
+      const sig = JSON.stringify(t)
+      let h = 0
+      for (let i = 0; i < sig.length; i++) h = (h * 31 + sig.charCodeAt(i)) | 0
+      return { tree: t, hash: h }
+    })
+  }
+  return treeCache
+}
+
+// Watch the vaults and tell open pages at once (server-sent events) when a note
+// or folder changed, so they need not ask every second. Bursts are grouped.
+const listeners = new Set()
+let burst = null
+function changed(treeToo) {
+  if (treeToo) treeCache = null
+  burst ??= setTimeout(() => {
+    burst = null
+    for (const res of listeners) res.write('data: changed\n\n')
+  }, 100)
+}
+for (const v of VAULTS) {
+  try {
+    watch(join(ROOT, v), { recursive: true }, (type, file) => {
+      const parts = file ? String(file).split(sep) : []
+      if (parts.some(p => p.startsWith('.') || SKIP.has(p))) return
+      const md = extname(parts.at(-1) ?? '').toLowerCase() === '.md'
+      changed(!file || type === 'rename' || !md)
+    }).on('error', () => {})
+  } catch {
+    // No recursive watching on this system: pages fall back to asking.
+  }
+}
+
+// Static files: compressed once with Brotli and kept in memory until they change.
+const packed = new Map()
+async function staticFile(req, res, path, type) {
+  const s = await stat(path).catch(() => null)
+  if (!s?.isFile()) return false
+  const tag = `"${s.size}-${s.mtimeMs}"`
+  if (req.headers['if-none-match'] === tag) {
+    res.writeHead(304, { etag: tag })
+    res.end()
+    return true
+  }
+  let hit = packed.get(path)
+  if (hit?.tag !== tag) {
+    const raw = await readFile(path)
+    const small = /^(text|image\/svg)/.test(type) && raw.length > 1024
+    hit = { tag, raw, br: small ? brotliCompressSync(raw, { params: { [Z.BROTLI_PARAM_QUALITY]: 9 } }) : null }
+    packed.set(path, hit)
+  }
+  const br = hit.br && /\bbr\b/.test(req.headers['accept-encoding'] ?? '')
+  // Chunk files carry a hash in their name, so they never change: cache forever.
+  const cache = path.includes(`${sep}chunks${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'
+  res.writeHead(200, { 'content-type': type, 'cache-control': cache, etag: tag, ...(br ? { 'content-encoding': 'br' } : {}) })
+  res.end(br ? hit.br : hit.raw)
+  return true
+}
+
 // Where "move to trash" puts things: config.trash (absolute; `{date}` becomes
 // today's date), else the vault's own .trash folder, as Obsidian does.
 function trashDir(vault) {
@@ -136,7 +203,20 @@ createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
   const json = async () => JSON.parse(await body(req))
   try {
-    if (url.pathname === '/api/tree') return send(res, 200, await tree())
+    if (url.pathname === '/api/tree') return send(res, 200, (await cachedTree()).tree)
+
+    // Live updates: one message each time something in the vaults changed.
+    if (url.pathname === '/api/events') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
+      res.write('retry: 2000\n\n')
+      listeners.add(res)
+      const beat = setInterval(() => res.write(': \n\n'), 25000)
+      req.on('close', () => {
+        clearInterval(beat)
+        listeners.delete(res)
+      })
+      return
+    }
 
     // Desk names, their look settings and whether each is an Obsidian vault.
     if (url.pathname === '/api/config' && req.method === 'GET') {
@@ -145,11 +225,10 @@ createServer(async (req, res) => {
       return send(res, 200, { vaults })
     }
 
-    // Change polling: the tree's signature, and the mtime of each open note.
+    // What changed: the tree's hash, and the mtime of each open note. `fresh`
+    // walks the folders again instead of trusting the watcher.
     if (url.pathname === '/api/changes') {
-      const sig = JSON.stringify(await tree())
-      let h = 0
-      for (let i = 0; i < sig.length; i++) h = (h * 31 + sig.charCodeAt(i)) | 0
+      const { hash: h } = await cachedTree(url.searchParams.has('fresh'))
       const notes = {}
       for (const p of url.searchParams.getAll('p')) {
         notes[p] = await inside(p).then(r => stat(r)).then(s => s.mtimeMs).catch(() => null)
@@ -190,6 +269,7 @@ createServer(async (req, res) => {
       if (await exists(target)) throw new Error('something with that name is already there')
       if (kind === 'folder') await mkdir(target)
       else await writeFile(target, `# ${name.replace(/\.md$/i, '')}\n`, { flag: 'wx' })
+      treeCache = null
       return send(res, 200, { path: rel })
     }
 
@@ -203,6 +283,7 @@ createServer(async (req, res) => {
       const dst = await inside(to, { kind: isNote ? 'note' : 'dir', mustExist: false })
       if (await exists(dst)) throw new Error('something with that name is already there')
       await rename(src, dst)
+      treeCache = null
       return send(res, 200, { path: to })
     }
 
@@ -215,6 +296,7 @@ createServer(async (req, res) => {
       let rel = `${base} ${n}.md`
       while (await exists(await inside(rel, { mustExist: false }))) rel = `${base} ${++n}.md`
       await copyFile(src, await inside(rel, { mustExist: false }))
+      treeCache = null
       return send(res, 200, { path: rel })
     }
 
@@ -247,6 +329,7 @@ createServer(async (req, res) => {
       let dst = join(dir, basename(path))
       if (await exists(dst)) dst = join(dir, `${Date.now()}-${basename(path)}`)
       await rename(src, dst)
+      treeCache = null
       return send(res, 200, { ok: true })
     }
 
@@ -254,21 +337,16 @@ createServer(async (req, res) => {
     if (url.pathname.startsWith('/custom/')) {
       const file = url.pathname.slice('/custom/'.length)
       if (file.includes('..')) return send(res, 404, 'not found', 'text/plain')
-      const data = await readFile(join(CUSTOM, file)).catch(() => null)
-      if (data === null) {
-        const empty = extname(file) === '.js' ? '' : extname(file) === '.css' ? '' : null
-        if (empty === null) return send(res, 404, 'not found', 'text/plain')
-        return send(res, 200, empty, TYPES[extname(file)])
-      }
-      return send(res, 200, data, TYPES[extname(file)] ?? 'application/octet-stream')
+      if (await staticFile(req, res, join(CUSTOM, file), TYPES[extname(file)] ?? 'application/octet-stream')) return
+      if (!['.js', '.css'].includes(extname(file))) return send(res, 404, 'not found', 'text/plain')
+      return send(res, 200, '', TYPES[extname(file)])
     }
 
     // Static files: the editor.
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
     if (file.includes('..')) return send(res, 404, 'not found', 'text/plain')
-    const data = await readFile(join(PUBLIC, file)).catch(() => null)
-    if (data === null) return send(res, 200, await readFile(join(PUBLIC, 'index.html')), 'text/html')
-    return send(res, 200, data, TYPES[extname(file)] ?? 'application/octet-stream')
+    if (await staticFile(req, res, join(PUBLIC, file), TYPES[extname(file)] ?? 'application/octet-stream')) return
+    return staticFile(req, res, join(PUBLIC, 'index.html'), 'text/html')
   } catch (err) {
     return send(res, 400, { error: String(err.message ?? err) })
   }

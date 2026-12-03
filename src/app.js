@@ -1,5 +1,6 @@
 import { Crepe } from '@milkdown/crepe'
-import { remarkStringifyOptionsCtx } from '@milkdown/kit/core'
+import { remarkStringifyOptionsCtx, editorViewCtx } from '@milkdown/kit/core'
+import { undo, redo } from '@milkdown/kit/prose/history'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 
@@ -1090,8 +1091,24 @@ function openSwitcher() {
 // works in a plain browser. Cmd+Option+Left/Right previous/next tab; Cmd+Option+W close
 // the tab; Cmd+Option+K find a note; Cmd+Option+N new note and Cmd+Option+F new
 // folder, in the folder of the note you are on. Desks change with the swipe.
+// Undo and redo: Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y, in the note you are typing
+// in (else the one in view). The Claude app may keep Cmd+Z for itself; where
+// Cmd+Z reaches the editor it works as usual and this stays out of the way.
+function editorInUse() {
+  const panes = desks.flatMap(d => [d, d.right]).filter(p => p?.crepe)
+  const typing = panes.find(p => p.crepe.editor.ctx.get(editorViewCtx).dom.contains(document.activeElement))
+  return typing ?? (desks[active].crepe ? desks[active] : null)
+}
 window.addEventListener('keydown', ev => {
   if (!(ev.metaKey || ev.ctrlKey)) return
+  if (!ev.altKey && !ev.defaultPrevented && (ev.code === 'KeyZ' || ev.code === 'KeyY')) {
+    const pane = editorInUse()
+    if (!pane) return
+    ev.preventDefault()
+    const view = pane.crepe.editor.ctx.get(editorViewCtx)
+    ;(ev.code === 'KeyY' || ev.shiftKey ? redo : undo)(view.state, view.dispatch)
+    return
+  }
   if (!ev.altKey && !ev.shiftKey && /^[1-9]$/.test(ev.key)) {
     const d = desks[active]
     if (d.tabs.length === 0) return
@@ -1403,11 +1420,15 @@ syncUrl()
 renderTabs()
 
 // Live sync with the vaults on disk (Obsidian, Google Drive, the iPad, Claude):
-// every 1.5 s, and at once when the window comes back, check the folder tree and
-// the open notes; redraw the tree when it changed and reload a note that changed
-// on disk unless you are editing it (then a banner asks).
+// the server watches the folders and sends a message when something changed;
+// then the page checks the folder tree and the open notes, redraws the tree when
+// it changed and reloads a note that changed on disk unless you are editing it
+// (then a banner asks). It also checks when the window comes back, and every 10 s
+// walks the folders afresh in case a watcher missed something (network drives).
+// The open notes are still checked every 1.5 s, as before the live channel.
 let treeSig = null
 let syncing = false
+let again = false
 async function refreshTree() {
   const fresh = await (await fetch('/api/tree')).json()
   state.byName.clear()
@@ -1418,13 +1439,13 @@ async function refreshTree() {
     else d.search()
   }
 }
-async function sync() {
-  if (syncing) return
+async function sync(fresh = false) {
+  if (syncing) return void (again = true)
   syncing = true
   try {
     const open = desks.flatMap(d => [d.path, d.right?.path]).filter(Boolean)
     const qs = open.map(p => `p=${encodeURIComponent(p)}`).join('&')
-    const { tree: sig, notes } = await (await fetch(`/api/changes?${qs}`)).json()
+    const { tree: sig, notes } = await (await fetch(`/api/changes?${qs}${fresh ? '&fresh' : ''}`)).json()
     if (treeSig !== null && sig !== treeSig) await refreshTree()
     treeSig = sig
     for (const d of desks) {
@@ -1435,11 +1456,19 @@ async function sync() {
     // server briefly unavailable: try again on the next tick
   } finally {
     syncing = false
+    if (again) {
+      again = false
+      sync()
+    }
   }
 }
-setInterval(sync, 1500)
-window.addEventListener('focus', sync)
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync())
+const events = new EventSource('/api/events') // reconnects by itself
+events.onopen = () => sync()
+events.onmessage = () => sync()
+setInterval(sync, 1500) // cheap now: the server answers from memory and a few stats
+setInterval(() => document.visibilityState === 'visible' && sync(true), 10000)
+window.addEventListener('focus', () => sync(true))
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync(true))
 sync()
 
 // Your own additions, if any (custom/custom.js); missing is fine.

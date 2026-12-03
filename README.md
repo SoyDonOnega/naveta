@@ -52,6 +52,8 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 | `Cmd`-click a note or link | open it in a new tab |
 | `Cmd+Option+←` / `→` | previous / next tab |
 | `Cmd+Option+W` | close the tab |
+| `Ctrl+Z` | undo, in the note you are writing in |
+| `Ctrl+Shift+Z` or `Ctrl+Y` | redo |
 
 They stay clear of the Claude app's own shortcuts (`Cmd+K` is its command palette, `Cmd+\` closes a pane, `Cmd+number` is its own). Click inside the Naveta pane first so the keys reach it.
 
@@ -127,9 +129,9 @@ Claude follows [CUSTOMIZE.md](CUSTOMIZE.md): it knows what each desk can change 
 
 Each desk of the demo below was styled by one request. What Claude wrote is in [`docs/looks/`](docs/looks/): an entry for `naveta.config.json` and a few lines of `custom/custom.css`, so you can copy a look as it is.
 
-**"Make Work look like an official tax form: white paper, black ink, numbered section bars, ruled tables, one green for what needs doing."** ([lonja.css](docs/looks/lonja.css), after the design of the Lonja project)
+**"Make Work look like an early desktop computer: a dithered grey desk, the note as a window with a striped title bar, black and white only."** ([retro.css](docs/looks/retro.css))
 
-![Work styled as an official form: numbered black section bars, ruled table, green note](docs/look-lonja.jpg)
+![Work in retro style: dithered desk, striped title bar around the path, inverted headings and table header](docs/look-retro.jpg)
 
 **"Give Ideas an anime feel, but tasteful: a night sky with screentone, a sakura accent, and the top bar as a speech bubble."** ([anime.css](docs/looks/anime.css))
 

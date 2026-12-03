@@ -40,7 +40,7 @@ The setup also installs the `/naveta` skill in `<folder Claude Code is open on>/
 
 In two or three lines, starting with `/naveta` (open it), `/naveta <note>` (open a note) and `/naveta <change>` (change the look):
 
-- swipe sideways with two fingers to change vault; `Ctrl+1`…`Ctrl+9` pick a tab;
+- swipe sideways with two fingers to change vault; `Ctrl+1`…`Ctrl+9` pick a tab; `Ctrl+Z` undoes, `Ctrl+Shift+Z` redoes;
 - move the pointer to the left edge for the sidebar;
 - type on the page and it saves itself; `+ Note`, `+ Folder` and a right click create, rename and move to trash;
 - `[[links]]` open the linked note; `Cmd+Option+K` finds any note, `Cmd+Option+N` and `Cmd+Option+F` create a note or folder;

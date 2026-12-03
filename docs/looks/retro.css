@@ -1,0 +1,20 @@
+/* Naveta look: retro. Demo vault "Work"; replace Work with your vault's name.
+   Goes in custom/custom.css. Its entry in naveta.config.json "vaults":
+   {"name": "Work", "preset": "sans", "shape": "square", "visor": "#FFFFFF", "bg": "#FFFFFF", "side": "#FFFFFF", "ink": "#000000", "sub": "#555555", "line": "#000000", "tone": "#000000", "font": "Geneva, Monaco, 'Helvetica Neue', sans-serif", "size": "14px", "leading": "1.6", "radius": "0", "texture": "repeating-conic-gradient(#D6D6D6 0 25%, #FFFFFF 0 50%) 0 0 / 2px 2px"}
+*/
+
+/* retro: an early desktop computer. Dithered grey desk, the note as a window with a striped title bar, black and white only */
+.desk[data-vault="Work"] .main .milkdown { background: #FFFFFF; border: 1px solid #000; box-shadow: 2px 2px 0 #000; margin: 24px auto 48px; max-width: 760px; }
+.desk[data-vault="Work"] .main .milkdown::before { content: ''; display: block; height: 18px; border-bottom: 1px solid #000;
+  background: repeating-linear-gradient(#000 0 1px, #FFFFFF 1px 3px) 0 4px / 100% 11px no-repeat, #FFFFFF; }
+.desk[data-vault="Work"] .milkdown h1 { font-family: Monaco, ui-monospace, monospace; font-size: 26px !important; font-weight: 400; letter-spacing: 0; }
+.desk[data-vault="Work"] .milkdown h2 { font-family: Monaco, ui-monospace, monospace; font-size: 15px !important; font-weight: 400;
+  background: #000; color: #FFFFFF !important; display: inline-block; padding: 1px 8px !important; border: 0 !important; }
+.desk[data-vault="Work"] .milkdown th { background: #000; color: #FFFFFF; font-weight: 400; }
+.desk[data-vault="Work"] .milkdown td, .desk[data-vault="Work"] .milkdown th { border: 1px solid #000 !important; }
+.desk[data-vault="Work"] .milkdown blockquote { border: 3px double #000 !important; padding: 8px 12px; color: #000; }
+.desk[data-vault="Work"] .milkdown code { background: #FFFFFF; border: 1px dotted #000; color: #000; }
+.desk[data-vault="Work"] .milkdown li::marker { content: '\25A0  '; font-size: .7em; }
+body[data-desk="Work"] #visor { background: #FFFFFF; border: 1px solid #000; border-radius: 0; box-shadow: 2px 2px 0 #000; color: #555; backdrop-filter: none; }
+body[data-desk="Work"] #visor .v { color: #000; font-family: Monaco, ui-monospace, monospace; }
+body[data-desk="Work"] #visor .n { color: #000; font-family: Monaco, ui-monospace, monospace; }

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Naveta: Notion-like pages over your Markdown vaults, one swipeable desk per vault, inside Claude Code",
   "scripts": {
-    "build": "esbuild src/app.js --bundle --format=esm --outfile=public/app.js --loader:.ttf=empty --loader:.woff=empty --loader:.woff2=empty --minify",
+    "build": "rm -rf public/chunks && esbuild src/app.js --bundle --format=esm --splitting --outdir=public --chunk-names=chunks/[name]-[hash] --loader:.ttf=empty --loader:.woff=empty --loader:.woff2=empty --minify",
     "start": "node server.js",
     "setup": "npm install --silent && node scripts/setup.js",
     "demo": "npm install --silent && npm run build --silent && NAVETA_CONFIG=demo/naveta.demo.json node server.js"
