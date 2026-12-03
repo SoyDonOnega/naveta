@@ -1,14 +1,18 @@
 /* Naveta look: from-your-notes. Demo vault "Home"; replace Home with your vault's name.
    Goes in custom/custom.css. Its entry in naveta.config.json "vaults":
-   {"name": "Home", "label": "Kitchen & Garden", "preset": "serif", "shape": "rounded", "visor": "#5E8C3A", "bg": "#F6F0E4", "side": "#EFE6D4", "ink": "#2B2620", "sub": "#7A6E5E", "line": "#DCCFB8", "tone": "#5E8C3A", "font": "'Iowan Old Style', 'New York', Georgia, serif", "size": "17px", "leading": "1.7", "radius": "6px", "texture": "none"}
+   {"name": "Home", "label": "Matchday", "preset": "sans", "shape": "square", "visor": "#E8D44D", "bg": "#123B24", "side": "#0F3320", "ink": "#F3F1E6", "sub": "#A9BFA8", "line": "#2E5A3E", "tone": "#E8D44D", "font": "'Avenir Next Condensed', 'Arial Narrow', Inter, sans-serif", "size": "16px", "leading": "1.6", "radius": "0", "texture": "repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 90px, transparent 90px 180px)"}
 */
 
-/* from your notes: a kitchen-garden notebook (cream paper, basil green, margin notes) */
-.desk[data-vault="Home"]::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: .08; mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
-.desk[data-vault="Home"] .milkdown h1 { font-style: italic; font-weight: 500; }
-.desk[data-vault="Home"] .milkdown h2 { font-variant: small-caps; letter-spacing: .05em; color: #5E8C3A !important; }
-.desk[data-vault="Home"] .milkdown ol li::marker { color: #5E8C3A; font-weight: 700; }
-.desk[data-vault="Home"] .milkdown blockquote { border-left: 2px dashed #5E8C3A !important; font-style: italic; color: #5E4E3A; }
-body[data-desk="Home"] #visor { background: #FBF7EE; border: 1px solid #DCCFB8; color: #7A6E5E; box-shadow: 0 4px 14px rgba(60,40,10,.12); }
-body[data-desk="Home"] #visor .n { color: #2B2620; font-style: italic; }
+/* from your notes: Home holds a Sunday league and some plants, so it became matchday: chalk on mown grass, a league table, a yellow card, a scoreboard on top */
+.desk[data-vault="Home"] .milkdown h1 { text-transform: uppercase; font-weight: 700; letter-spacing: .02em; }
+.desk[data-vault="Home"] .milkdown h2 { text-transform: uppercase; font-size: 14px !important; font-weight: 600; letter-spacing: .14em; color: #F3F1E6 !important;
+  border-bottom: 2px solid rgba(243,241,230,.55) !important; padding-bottom: 6px; border-top: 0 !important; }
+.desk[data-vault="Home"] .milkdown table { font-variant-numeric: tabular-nums; }
+.desk[data-vault="Home"] .milkdown th { color: #E8D44D !important; text-transform: uppercase; font-size: 11px; letter-spacing: .1em; }
+.desk[data-vault="Home"] .milkdown td, .desk[data-vault="Home"] .milkdown th { border-color: rgba(243,241,230,.18) !important; }
+.desk[data-vault="Home"] .milkdown tbody tr:nth-child(2) td { font-weight: 700; }
+.desk[data-vault="Home"] .milkdown ol li::marker { color: #E8D44D; font-weight: 700; }
+.desk[data-vault="Home"] .milkdown blockquote { border-left: 6px solid #E8D44D !important; border-radius: 2px; font-style: italic; color: #DCE6D8; }
+body[data-desk="Home"] #visor { background: #0A0A0A; border: 1px solid #2A2A2A; border-radius: 2px; box-shadow: 0 6px 18px rgba(0,0,0,.45); color: #8C8C8C; }
+body[data-desk="Home"] #visor .v { font-family: 'JetBrains Mono', ui-monospace, monospace; color: #E8D44D; }
+body[data-desk="Home"] #visor .n { color: #F3F1E6; }

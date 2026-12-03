@@ -108,7 +108,7 @@ rl.close()
 console.log(`
 Done. In Claude Code (desktop app), opened on ${project}, type:
   /naveta              open it in the browser pane
-  /naveta tortilla     open the note that matches "tortilla"
+  /naveta league       open the note that matches "league"
   /naveta make Home warmer   change how a desk looks
 Or run it yourself:  npm start   then open http://127.0.0.1:${port}
 `)

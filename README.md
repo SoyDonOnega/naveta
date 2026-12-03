@@ -18,11 +18,11 @@ git clone https://github.com/SoyDonOnega/naveta ~/naveta
 cd ~/naveta && npm run demo
 ```
 
-Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a coffee robot, a tortilla recipe and some opinionated plants. You can edit them: they are just files in `demo/`.
+Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a coffee robot, a Sunday league table and some opinionated plants. You can edit them: they are just files in `demo/`.
 
 ## What it does
 
-- **One desk per vault, in a circle.** Swipe sideways with two fingers, or press `Cmd+1` to `Cmd+9` (instant, no animation). Past the last desk comes the first. Each desk keeps its own open note and sidebar.
+- **One desk per vault, in a circle.** Swipe sideways with two fingers; past the last desk comes the first. Each desk keeps its own open notes and sidebar.
 - **A path bar on top.** `VAULT / folder / note`, centred and always above the page. The vault name slides in from the side you moved to; click it or the folder to open the sidebar.
 - **Edit in place.** Notes open formatted; you type on the formatted text and use `/` for blocks. Changes save themselves about a second after you stop typing. Pages scroll only down: tables and code wrap to the page width.
 - **Tabs.** Each desk keeps several notes open in a strip under the top bar. `Cmd`-click a note or a link, or choose *Open in new tab*; `Cmd+Option+←/→` moves between tabs, `Cmd+Option+W` closes one. Tabs are remembered per desk.
@@ -36,7 +36,7 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 
 ![Two tabs under the top bar, and the right-click menu of a note with its Copy path submenu](docs/sidebar.jpg)
 
-![A desk split in two: a recipe on the left, the plants note on the right](docs/split.jpg)
+![A desk split in two: the league table on the left, the plants note on the right](docs/split.jpg)
 
 ![Cmd+Option+K finds a note in any vault](docs/search.jpg)
 
@@ -45,11 +45,10 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 | Keys | Does |
 |---|---|
 | Two-finger swipe | next or previous desk |
-| `Cmd+1` … `Cmd+9` | go to a desk |
+| `Cmd+1` … `Cmd+9` | go to a tab, left to right (`Cmd+9` the last) |
 | `Cmd+Option+K` | find a note in any vault |
 | `Cmd+Option+N` | new note, in the folder you are in |
 | `Cmd+Option+F` | new folder, in the folder you are in |
-| `Cmd+Option+S` | pin the sidebar |
 | `Cmd`-click a note or link | open it in a new tab |
 | `Cmd+Option+←` / `→` | previous / next tab |
 | `Cmd+Option+W` | close the tab |
@@ -89,7 +88,7 @@ The setup also installs the `/naveta` skill in that folder. Then, in Claude Code
 | You type | Naveta |
 |---|---|
 | `/naveta` | opens in the browser pane, beside the chat |
-| `/naveta tortilla` | opens the note that matches *tortilla*, on its own desk |
+| `/naveta league` | opens the note that matches *league*, on its own desk |
 | `/naveta make Home warmer and call it Casa` | changes how that desk looks (see below) |
 | `/naveta setup` | runs the setup again |
 
@@ -142,9 +141,9 @@ Each desk of the demo below was styled by one request. What Claude wrote is in [
 
 **"Look at what is in Home and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
 
-Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Home holds recipes and plants, so it became a kitchen-garden notebook: cream paper, a serif, basil green and margin notes, renamed *Kitchen & Garden*.
+Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Home holds a Sunday league and some plants, so it became matchday: chalk on mown grass, a league table with aligned figures, a yellow card for the quote and a scoreboard on top, renamed *Matchday*.
 
-![Home styled from its notes: cream paper, italic serif title, green small-caps headings](docs/look-notes.jpg)
+![Home styled from its notes as matchday: mown-grass stripes, chalk headings, a league table, a scoreboard top bar](docs/look-notes.jpg)
 
 Try it on your own vaults with `/naveta style each desk from what is in it`.
 

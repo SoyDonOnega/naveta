@@ -6,4 +6,4 @@
 | Cactus | once a month | unbothered |
 | Basil | every day | hungry |
 
-The basil is for the [[Tortilla]]. Do not tell the fern.
+The fern is the team mascot of the [[Sunday League]]. Do not tell the cactus.

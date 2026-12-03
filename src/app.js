@@ -211,8 +211,12 @@ class Desk {
     // Sidebar: opens when the pointer reaches the left edge, closes when it leaves.
     const openSide = () => (el.classList.add('side-open'), document.body.classList.add('side-shown'))
     const closeSide = () => (el.classList.remove('side-open'), document.body.classList.remove('side-shown'))
+    this.closeSide = closeSide
     this.q('.edge').addEventListener('mouseenter', openSide)
     this.q('.side').addEventListener('mouseleave', ev => {
+      // A right-click menu or a dialog opened from the sidebar (new note, move,
+      // rename, delete) keeps it open; it closes after them if the pointer left.
+      if (sideBusy()) return
       if (!this.q('.search').matches(':focus') || ev.relatedTarget) closeSide()
     })
     this.drawTree()
@@ -1010,15 +1014,18 @@ function openSwitcher() {
 
 // Shortcuts. Claude's own menus already use Cmd+K (command palette) and Cmd+\
 // (close pane), so ours live under Cmd+Option, which Claude leaves free:
-// Cmd+1..9 go to a desk, Cmd+Option+K find a note, Cmd+Option+N new note,
-// Cmd+Option+F new folder, Cmd+Option+S pin the sidebar, Cmd+Option+Left/Right
-// previous/next tab, Cmd+Option+W close the tab.
-// (in the folder of the note you are on).
+// Cmd+1..9 open the tabs of the desk in view, left to right (Cmd+9 the last,
+// as in browsers); Cmd+Option+Left/Right previous/next tab; Cmd+Option+W close
+// the tab; Cmd+Option+K find a note; Cmd+Option+N new note and Cmd+Option+F new
+// folder, in the folder of the note you are on. Desks change with the swipe.
 window.addEventListener('keydown', ev => {
   if (!(ev.metaKey || ev.ctrlKey)) return
-  if (!ev.altKey && /^[1-9]$/.test(ev.key) && Number(ev.key) <= desks.length) {
+  if (!ev.altKey && !ev.shiftKey && /^[1-9]$/.test(ev.key)) {
+    const d = desks[active]
+    if (d.tabs.length === 0) return
     ev.preventDefault()
-    show(Number(ev.key) - 1, 0, false) // keyboard: instant, it is used many times a day
+    const n = Number(ev.key)
+    d.switchTab(n === 9 ? d.tabs.length - 1 : Math.min(n, d.tabs.length) - 1) // instant: used many times a day
   } else if (ev.altKey && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
     const d = desks[active]
     if (d.tabs.length < 2) return
@@ -1040,15 +1047,7 @@ window.addEventListener('keydown', ev => {
   }
 })
 
-// Cmd+Option+S pins the sidebar open on every desk, or unpins it.
-if (localStorage.getItem('pinned') === '1') document.body.classList.add('pinned')
-window.addEventListener('keydown', ev => {
-  if ((ev.metaKey || ev.ctrlKey) && ev.altKey && ev.code === 'KeyS') {
-    ev.preventDefault()
-    const on = document.body.classList.toggle('pinned')
-    localStorage.setItem('pinned', on ? '1' : '0')
-  }
-})
+localStorage.removeItem('pinned') // the sidebar is no longer pinned by a shortcut
 window.addEventListener('beforeunload', () => desks.forEach(d => (void d.flush(), void d.right?.flush())))
 
 // Diagnostic: which notes survive a round trip through the editor unchanged.
@@ -1076,6 +1075,20 @@ window.navetaCheck = async () => {
 
 
 // --- small UI helpers --------------------------------------------------------
+
+// The sidebar stays open while a menu or a dialog is up; when the last one
+// goes, it closes only if the pointer is no longer over it.
+const sideBusy = () => !!document.querySelector('.ctx, .modal-back')
+const pointer = { x: -1, y: -1 }
+window.addEventListener('pointermove', ev => ((pointer.x = ev.clientX), (pointer.y = ev.clientY)), { passive: true })
+new MutationObserver(() => {
+  if (sideBusy()) return
+  for (const d of desks) {
+    if (!d.el.classList.contains('side-open') || document.body.classList.contains('pinned')) continue
+    const at = document.elementFromPoint(pointer.x, pointer.y)
+    if (!at || !d.q('.side').contains(at)) d.closeSide()
+  }
+}).observe(document.body, { childList: true })
 
 async function api(url, payload) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })

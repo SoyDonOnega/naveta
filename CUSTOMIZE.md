@@ -30,7 +30,7 @@ To restart: stop and start the `naveta` preview server (`preview_stop`, then `pr
 }
 ```
 
-- **Order:** the order of `vaults` is the order of the desks (`Cmd+1` is the first).
+- **Order:** the order of `vaults` is the order of the desks, left to right as you swipe.
 - **A vault as a plain name** takes the next preset in order: `serif`, `mono`, `rounded`, `sans`.
 - **A vault as an object** can set:
 

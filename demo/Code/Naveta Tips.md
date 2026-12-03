@@ -2,10 +2,11 @@
 
 | Shortcut | Does |
 |---|---|
-| `Cmd+1` … `Cmd+9` | open a drawer (desk) |
+| `Cmd+1` … `Cmd+9` | go to a tab, left to right |
 | `Cmd+Option+K` | find any note |
 | `Cmd+Option+N` | new note |
 | `Cmd+Option+F` | new folder |
-| `Cmd+Option+S` | pin the sidebar |
+| `Cmd+Option+←` / `→` | previous / next tab |
+| `Cmd+Option+W` | close the tab |
 
-Click the vault name at the top to change how this desk looks.
+To change how a desk looks, ask Claude: `/naveta make Code darker`.
