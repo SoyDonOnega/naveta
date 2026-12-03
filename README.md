@@ -1,12 +1,14 @@
 # Naveta
 
-**Beta.** Notion-like pages over your Markdown notes, right next to Claude Code.
+**Beta.** Your Obsidian vaults, open and editable right next to Claude Code.
 
-*Naveta* is Galician for the drawer of a desk. Each of your vaults becomes a desk; swipe sideways with two fingers to open the next drawer, and write straight onto the page.
+*Naveta* is Galician for the drawer of a desk. Each Obsidian vault becomes a desk; swipe sideways with two fingers to open the next drawer, and write straight onto the formatted note, with no separate edit mode.
 
-![A desk in Naveta: the path bar at the top and a formatted note](docs/desk.jpg)
+![A note open in Naveta. At the top, the path bar: vault, folder and note. Below, the note: its title, a line of text, a table (Milestones), a to-do list with one item ticked (Risks), a quote and a link to another note](docs/desk.jpg)
 
-Your notes stay plain `.md` files in your own folders: Obsidian vaults or ordinary folders, on your Mac, iCloud, OneDrive or Google Drive. Naveta never keeps a copy and never deletes anything.
+*Above: a title, a table, a to-do list, a quote and a link, all in one note and all editable where they are.*
+
+Naveta works on the vault itself, not on a copy: the same `.md` files Obsidian reads, with Obsidian's own syntax (`[[links]]`, `![[embeds]]`, callouts, frontmatter). Obsidian can stay open on the same vault while you write here, and each sees the other's changes. Vaults can live on your Mac, iCloud, OneDrive or Google Drive. A plain folder of Markdown works too. Naveta never deletes anything.
 
 ## Try it in one minute
 
@@ -18,31 +20,68 @@ git clone https://github.com/SoyDonOnega/naveta ~/naveta
 cd ~/naveta && npm run demo
 ```
 
-Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a launch plan, Monday's meeting notes with a chart, a PDF agenda and an HTML status page, a coffee robot and some opinionated plants. You can edit them: they are just files in `demo/`.
+Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a note that shows every kind of block under its own name, a launch plan, Monday's meeting notes with a chart, a PDF agenda and an HTML status page, a coffee robot and some opinionated plants. You can edit them: they are just files in `demo/`.
 
 ## What it does
 
 - **One desk per vault, in a circle.** Swipe sideways with two fingers; past the last desk comes the first. Each desk keeps its own open notes and sidebar.
 - **A path bar on top.** `VAULT / folder / note`, centred and always above the page. The vault name slides in from the side you moved to; click it or the folder to open the sidebar.
-- **Edit in place.** Notes open formatted; you type on the formatted text and use `/` for blocks. Changes save themselves about a second after you stop typing. Pages scroll only down: tables and code wrap to the page width.
+- **Edit in place.** Notes open formatted; you type on the formatted text and use `/` for blocks (see *What a note can hold* below). Changes save themselves about a second after you stop typing. Pages scroll only down: tables and code wrap to the page width.
 - **Tabs.** Each desk keeps several notes open in a strip under the top bar. `Cmd`-click a note or a link, or choose *Open in new tab*; `Cmd+Option+←/→` moves between tabs, `Cmd+Option+W` closes one. Tabs are remembered per desk.
 - **Two notes side by side.** *Open to the right* splits the desk: the second note has its own editor, saves and syncs like the first, and its links open on that side. The × in its corner closes it.
 - **Images, PDFs and pages.** They sit in the sidebar next to your notes and open in place: images as images, PDFs in the browser's viewer, HTML pages running in a sandbox that cannot reach your files.
 - **Obsidian's own syntax.** `> [!tip]` callouts show as boxes, `![[embeds]]` show the image, the note (or the part under `#heading`), the PDF or the page right below the link, and the file keeps its text exactly as Obsidian wrote it. Renaming or moving a note, file or folder updates the `[[links]]` to it in the other notes of the vault.
-- **Create and organise.** New notes and folders from the sidebar or a shortcut. Right-click a note to open it in a new tab or to the right, duplicate it, move it to another folder, copy its path or `[[link]]`, open it in its default app, reveal it in Finder, rename it or delete it. Delete moves it to a trash folder (by default the vault's `.trash`, as in Obsidian); nothing is erased.
+- **Create and organise.** Everything about notes, files and folders happens in the sidebar (see *The sidebar* below).
 - **Navigate.** `[[wiki links]]` open the linked note, on its own desk if it lives in another vault. `Cmd+Option+K` finds any note in any vault.
 - **Always live.** The server watches your folders and tells the page the moment something changes, and the page still checks its open notes every 1.5 s: a note changed in Obsidian, on your phone or by Claude reloads on its own, and new or moved notes show up in the sidebar. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
 - **With or without Obsidian.** On an Obsidian vault both work on the same files at the same time, and Obsidian keeps its links, graph and history. Without Obsidian everything still works on plain folders.
 - **Careful with your files.** Saving rewrites only the blocks you edited; every other block goes back byte for byte, frontmatter included. Before its first write to a note in a session, the original is copied to your temp folder (`naveta-backups`). A note the editor cannot line up block by block opens read-only.
 - **Local only.** The server listens on 127.0.0.1, works only inside the folders you configure and accepts changes only from its own page, not from other websites.
 
-![The sidebar with notes, an image and an HTML page, and the right-click menu of a note with its Copy path submenu](docs/sidebar.jpg)
+![A desk split in two: on the left the launch plan (a table and a to-do list), on the right Monday's meeting notes (a numbered list and an embedded chart)](docs/split.jpg)
 
-![A desk split in two: the launch plan on the left, Monday's meeting notes with an embedded chart on the right](docs/split.jpg)
+![A tip callout drawn as a coloured box with its title, and below it the Risks section of another note embedded under its link](docs/obsidian.jpg)
 
-![A tip callout drawn as a box, and the Risks section of another note embedded below its link](docs/obsidian.jpg)
+![Cmd+Option+K opens a search box over the page; typing lau finds the Launch Plan note in the Work vault](docs/search.jpg)
 
-![Cmd+Option+K finds a note in any vault](docs/search.jpg)
+## What a note can hold
+
+Everything Obsidian writes in Markdown, shown formatted and edited in place. Type `/` on an empty line to pick a block from a list, or type the Markdown you know (`## ` makes a heading, `- [ ] ` a to-do, `> ` a quote).
+
+| Block | What it is | Markdown |
+|---|---|---|
+| Heading | A section title, in three sizes | `#`, `##`, `###` |
+| Text | Plain text with **bold**, *italic*, ~~struck through~~ and `inline code` | `**bold**`, `*italic*`, `~~struck~~`, `` `code` `` |
+| Bullet list | Items in no particular order | `- item` |
+| Numbered list | Steps in order | `1. step` |
+| To-do list | Items with a box you tick | `- [ ] to do`, `- [x] done` |
+| Table | Rows and columns; columns fit their text and never make the page scroll sideways | `\| a \| b \|` |
+| Quote | A passage set apart from the text | `> quote` |
+| Callout | A coloured box with a type (note, tip, warning…) and a title | `> [!tip] Title` |
+| Code block | Code with its colours, one line number per line | ```` ``` ```` |
+| Link | Opens another note, on its own desk if it is in another vault | `[[Note]]` |
+| Image | Shown in the note | `![[image.png]]` |
+| Embedded note | Another note, or one of its sections, shown inside this one | `![[Note]]`, `![[Note#Section]]` |
+| PDF or page | Shown in a frame inside the note | `![[file.pdf]]`, `![[page.html]]` |
+
+The demo has a note that shows each one under its own name, **Work / Formatting**:
+
+![The demo note Formatting, one block after another, each under a heading that names it: text with bold, italic, struck-through and inline code; a bullet list; a numbered list; a to-do list with one item ticked; a table of who brings what and when; a quote; a warning callout; a code block; an image of a chart; and the Risks section of another note embedded](docs/formatting.jpg)
+
+## The sidebar
+
+It stays out of the way until you need it: move the pointer to the left edge of the page (or click the vault or folder name in the path bar) and it slides in; move away and it hides. It stays open while one of its menus or dialogs is up.
+
+- **Search**, at the top, filters the notes and files of this vault by name or folder as you type. `Cmd+Option+K` searches every vault instead.
+- **+ Note** and **+ Folder** create one in the folder of the note you are on (`Cmd+Option+N`, `Cmd+Option+F`).
+- **The tree** lists folders first, then notes, as Obsidian does. The note you are on is highlighted and its folders open on their own; a folder you open stays open. Images, PDFs and HTML pages appear in grey next to the notes.
+- **Click** opens a note or file; **Cmd-click** opens it in a new tab.
+- **Right-click a note or file**: *Open in new tab*, *Open to the right* (two notes side by side), *Duplicate* (notes), *Move to…* (pick a folder by typing its name), *Copy path* (path in the vault, full path on disk, or a `[[link]]` to paste in another note), *Open in default app*, *Reveal in Finder*, *Rename…* and *Delete*.
+- **Right-click a folder**: *New note*, *New folder*, *Move to…*, *Copy path*, *Reveal in Finder*, *Rename…* and *Delete*. Right-click the empty space below the tree to create at the top of the vault.
+- **Renaming or moving** a note, file or folder updates the `[[links]]` to it in the other notes of the vault, as Obsidian does. **Delete** moves it to a trash folder (by default the vault's `.trash`, as in Obsidian); nothing is erased.
+- **Changes made elsewhere** (in Obsidian, on your phone, by Claude) show up in the tree on their own.
+
+![The sidebar open on the Work vault: search box, + Note and + Folder, the folders Meetings and Projects, the notes Formatting, Launch Plan and Welcome, an image and an HTML page in grey; the right-click menu of Launch Plan is open with its Copy path submenu](docs/sidebar.jpg)
 
 ### Shortcuts
 
@@ -141,11 +180,11 @@ Each desk of the demo below was styled by one request. What Claude wrote is in [
 
 ![Ideas in anime style: dotted night background, pink highlighted title, speech-bubble top bar](docs/look-anime.jpg)
 
-**"Look at what is in Work and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
+**"Look at what is in Home and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
 
-Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Work holds a launch plan and Monday's meeting, so it became the meeting-room whiteboard: marker headings in blue, a table drawn in marker, a sticky note for the quote and the board's ledge on top, renamed *Whiteboard*.
+Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Home holds a Sunday league and some plants, so it became matchday: chalk on mown grass, a league table with aligned figures, a yellow card for the quote and a scoreboard on top, renamed *Matchday*.
 
-![Work styled from its notes as a whiteboard: marker headings, a drawn table, a yellow sticky note, a grey ledge on top](docs/look-notes.jpg)
+![Home styled from its notes as matchday: mown-grass stripes, chalk headings, a league table, a scoreboard top bar](docs/look-notes.jpg)
 
 Try it on your own vaults with `/naveta style each desk from what is in it`.
 

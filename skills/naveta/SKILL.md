@@ -1,7 +1,7 @@
 ---
 name: naveta
 description: >-
-  Opens Naveta, the Notion-like pages over the user's Markdown vaults, in the agent's browser panel; opens a given note on its own desk; or changes how a desk looks when the user asks in plain words. Sets Naveta up first if it is not installed. Use when the user runs /naveta [note name | change to make | setup].
+  Opens Naveta, the user's Obsidian vaults (or Markdown folders) as editable pages, in the agent's browser panel; opens a given note on its own desk; or changes how a desk looks when the user asks in plain words. Sets Naveta up first if it is not installed. Use when the user runs /naveta [note name | change to make | setup].
 license: MIT
 compatibility: Node 20+, a browser panel the agent can drive, a local Naveta checkout
 argument-hint: "[note name | change to make | setup]"

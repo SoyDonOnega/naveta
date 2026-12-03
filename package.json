@@ -3,7 +3,7 @@
   "version": "0.1.0-beta",
   "private": true,
   "type": "module",
-  "description": "Naveta: Notion-like pages over your Markdown vaults, one swipeable desk per vault, inside Claude Code",
+  "description": "Naveta: your Obsidian vaults, open and editable next to Claude Code, one swipeable desk per vault",
   "scripts": {
     "build": "rm -rf public/chunks && esbuild src/app.js --bundle --format=esm --splitting --outdir=public --chunk-names=chunks/[name]-[hash] --loader:.ttf=empty --loader:.woff=empty --loader:.woff2=empty --minify",
     "start": "node server.js",

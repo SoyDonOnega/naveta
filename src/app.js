@@ -637,7 +637,8 @@ class Desk {
       if (!path.startsWith(`${this.vault}/`)) continue
       if (!name.includes(q) && !path.toLowerCase().includes(q)) continue
       const a = document.createElement('a')
-      a.textContent = path.slice(this.vault.length + 1, -3)
+      a.textContent = path.slice(this.vault.length + 1).replace(/\.md$/i, '')
+      if (!isNote(path)) a.className = 'file'
       a.dataset.path = path
       a.href = `/?p=${encodeURIComponent(path)}`
       a.onclick = e => {
