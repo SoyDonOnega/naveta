@@ -21,7 +21,7 @@ Paths in this file are relative to the skill root (the folder that contains this
 3. **Read the argument** and do one of these:
    - **Nothing:** stop here. Say in one line that Naveta is open, with the address.
    - **A note** (a name or part of one, e.g. `/naveta tortilla`): fetch `/api/tree` from the server, pick the best match by file name (exact, then starts with, then contains), and open `/?p=<URL-encoded path>`. Several equally good matches: list up to five and ask which one. None: say so and leave Naveta open.
-   - **A change to make** (e.g. `/naveta make the Home desk warmer`, `/naveta call Work "Office" and put it first`, `/naveta add a focus mode`): read `CUSTOMIZE.md` in the Naveta folder and follow it exactly, including its taste rules and its checks. Then restart or reload as it says, and show the result in the panel.
+   - **A change to make** (e.g. `/naveta make the Home desk warmer`, `/naveta call Work "Office" and put it first`, `/naveta style each desk from what is in it`): read `CUSTOMIZE.md` in the Naveta folder and follow it exactly, including its reference looks, its taste rules and its checks. A look from the notes reads them without changing them and asks before applying. Then restart or reload as it says, and show the result in the panel.
 4. **Report** in one or two lines: what is open or what changed, and how to undo a change.
 
 ## Rules

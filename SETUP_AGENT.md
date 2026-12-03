@@ -46,4 +46,4 @@ In two or three lines, starting with `/naveta` (open it), `/naveta <note>` (open
 - `[[links]]` open the linked note; `Cmd+Option+K` finds any note, `Cmd+Option+N` and `Cmd+Option+F` create a note or folder;
 - the bar at the top shows `VAULT / folder / note`; click it for the sidebar;
 
-Then tell them there is no settings screen: they change the look by asking you, and you follow `~/naveta/CUSTOMIZE.md`. Mention the examples in `examples/` (focus mode, saved mark, paper, companion, cracked screen).
+Then tell them there is no settings screen: they change the look by asking you, and you follow `~/naveta/CUSTOMIZE.md`. Mention two things to try: `/naveta style each desk from what is in it`, and the reference looks in `docs/looks/` (an official form, anime, minimal, from your notes).

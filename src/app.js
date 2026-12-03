@@ -610,6 +610,7 @@ function show(i, dir = 0, animate = true) {
   } else {
     inEl.style.transform = 'translateX(0)'
   }
+  document.body.dataset.desk = desks[next].vault // lets custom.css style the top bar per desk
   rollVisor(desks[next], animate ? dir : 0)
   syncUrl()
   remember()

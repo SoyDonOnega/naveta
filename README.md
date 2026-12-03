@@ -113,37 +113,33 @@ There is no settings screen. You change Naveta by asking Claude, in plain words:
 
 > When I save a note, show something small so I know it worked.
 
-Claude follows [CUSTOMIZE.md](CUSTOMIZE.md): it knows what each desk can change (name, colours, font, size, spacing, the shape of the top bar, order of the vaults, trash folder), where your own additions go, and the taste rules that keep effects useful instead of noisy. Your choices live in `naveta.config.json` and `custom/`, which git does not track, so updating Naveta never overwrites them.
+> Look at my notes and give each desk a look that fits what is in it.
 
-## Examples to start from
+Claude follows [CUSTOMIZE.md](CUSTOMIZE.md): it knows what each desk can change (name, colours, font, size, spacing, the top bar, order of the vaults, trash folder), where your own additions go, and the taste rules that keep effects useful instead of noisy. Your choices live in `naveta.config.json` and `custom/`, which git does not track, so updating Naveta never overwrites them.
 
-Five small extensions come in `examples/`. Ask Claude to install one ("use the focus example"), or copy it to `custom/custom.js` (`.css` files to `custom/custom.css`) and reload. None of them moves on its own, and all of them respect your system's *Reduce motion* setting.
+## Four looks, made by asking
 
-**Focus** (`focus.js`): `Cmd+Option+D` dims every block except the one you are writing in.
+Each desk of the demo below was styled by one request. What Claude wrote is in [`docs/looks/`](docs/looks/): an entry for `naveta.config.json` and a few lines of `custom/custom.css`, so you can copy a look as it is.
 
-![Focus mode: only the paragraph with the cursor stays bright](docs/focus.jpg)
+**"Make Work look like an official tax form: white paper, black ink, numbered section bars, ruled tables, one green for what needs doing."** ([lonja.css](docs/looks/lonja.css), after the design of the Lonja project)
 
-**Saved** (`saved.js`): a thin line in the desk's colour draws under the note's name each time it is written to disk, then fades.
+![Work styled as an official form: numbered black section bars, ruled table, green note](docs/look-lonja.jpg)
 
-**Paper** (`paper.css`): a still, very faint grain over one desk, so the page feels like paper.
+**"Give Ideas an anime feel, but tasteful: a night sky with screentone, a sakura accent, and the top bar as a speech bubble."** ([anime.css](docs/looks/anime.css))
 
-**Companion** (`mascot.js`): a small creature sits in the corner, takes the colour of each desk, hops when you change desk and nods when you save.
+![Ideas in anime style: dotted night background, pink highlighted title, speech-bubble top bar](docs/look-anime.jpg)
 
-![A small companion in the corner of the Home desk](docs/mascot.jpg)
+**"Make Code minimal: paper white, ink, nothing else. Even the code."** ([minimal.css](docs/looks/minimal.css))
 
-**Cracked screen** (`crack.js`): `Cmd+Option+X` breaks the screen where your pointer is and heals it after two seconds. Pure fun, only when you ask for it. Your notes are fine.
+![Code in a minimal style: off-white page, black text, plain code block, no frame on the top bar](docs/look-minimal.jpg)
 
-![Cracks spreading over a recipe](docs/crack.jpg)
+**"Look at what is in Home and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
 
-Extensions get `window.naveta`:
+Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Home holds recipes and plants, so it became a kitchen-garden notebook: cream paper, a serif, basil green and margin notes, renamed *Kitchen & Garden*.
 
-```js
-window.naveta.on('desk', ({ desk, index }) => {})   // a desk came into view
-window.naveta.on('open', ({ desk, path }) => {})    // a note opened
-window.naveta.on('save', ({ desk, path }) => {})    // a note was saved
-window.naveta.active        // the desk in view: .vault, .label, .theme, .path
-window.naveta.toast('Hi')   // a short message at the bottom
-```
+![Home styled from its notes: cream paper, italic serif title, green small-caps headings](docs/look-notes.jpg)
+
+Try it on your own vaults with `/naveta style each desk from what is in it`.
 
 ## Check your notes before editing
 

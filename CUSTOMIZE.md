@@ -60,7 +60,19 @@ window.naveta.active        // the desk in view: .vault, .label, .theme (.tone, 
 window.naveta.toast('Saved') // a short message at the bottom
 ```
 
-Pages are in `.desk[data-vault="<name>"]`; the editable text is `.ProseMirror`; the top bar is `#visor` (`.vw` vault, `.f` folder, `.n` note). Start from the examples in `examples/` (focus mode, saved mark, paper grain, companion, cracked screen) rather than from scratch.
+Pages are in `.desk[data-vault="<name>"]`; the editable text is `.ProseMirror`; the top bar is `#visor` (`.vw` vault, `.f` folder, `.n` note). The page body carries the desk in view as `body[data-desk="<name>"]`, so the top bar can be styled per desk: `body[data-desk="Work"] #visor { ... }`.
+
+## Reference looks
+
+`docs/looks/` holds four finished looks, each a config entry plus the CSS for one desk: `lonja.css` (an official form), `anime.css`, `minimal.css` and `from-your-notes.css`. Read the closest one before writing a new look, and keep its scale: a config entry and around ten rules.
+
+## A look from the notes
+
+When the person asks for a look that fits their notes:
+
+1. Read a sample of each vault without changing anything: the folder names, up to 15 note titles and their headings.
+2. Name what the vault is about in a few words and propose one look per desk, one line each (colours, font, feel). Wait for a yes.
+3. Apply it as config plus a few CSS rules, following the taste rules below.
 
 ## Taste: what good looks like here
 
