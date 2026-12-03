@@ -26,7 +26,8 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 - **A path bar on top.** `VAULT / folder / note`, centred and always above the page. The vault name slides in from the side you moved to; click it or the folder to open the sidebar.
 - **Edit in place.** Notes open formatted; you type on the formatted text and use `/` for blocks. Changes save themselves about a second after you stop typing. Pages scroll only down: tables and code wrap to the page width.
 - **Tabs.** Each desk keeps several notes open in a strip under the top bar. `Cmd`-click a note or a link, or choose *Open in new tab*; `Cmd+Option+←/→` moves between tabs, `Cmd+Option+W` closes one. Tabs are remembered per desk.
-- **Create and organise.** New notes and folders from the sidebar or a shortcut. Right-click a note to open it in a new tab, duplicate it, move it to another folder, copy its path or `[[link]]`, open it in its default app, reveal it in Finder, rename it or delete it. Delete moves it to a trash folder (by default the vault's `.trash`, as in Obsidian); nothing is erased.
+- **Two notes side by side.** *Open to the right* splits the desk: the second note has its own editor, saves and syncs like the first, and its links open on that side. The × in its corner closes it.
+- **Create and organise.** New notes and folders from the sidebar or a shortcut. Right-click a note to open it in a new tab or to the right, duplicate it, move it to another folder, copy its path or `[[link]]`, open it in its default app, reveal it in Finder, rename it or delete it. Delete moves it to a trash folder (by default the vault's `.trash`, as in Obsidian); nothing is erased.
 - **Navigate.** `[[wiki links]]` open the linked note, on its own desk if it lives in another vault. `Cmd+Option+K` finds any note in any vault.
 - **Always live.** Every 1.5 s it checks your folders: a note changed in Obsidian, on your phone or by Claude reloads on its own, and new or moved notes show up in the sidebar. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
 - **With or without Obsidian.** On an Obsidian vault both work on the same files at the same time, and Obsidian keeps its links, graph and history. Without Obsidian everything still works on plain folders.
@@ -34,6 +35,8 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 - **Local only.** The server listens on 127.0.0.1 and works only inside the folders you configure.
 
 ![Two tabs under the top bar, and the right-click menu of a note with its Copy path submenu](docs/sidebar.jpg)
+
+![A desk split in two: a recipe on the left, the plants note on the right](docs/split.jpg)
 
 ![Cmd+Option+K finds a note in any vault](docs/search.jpg)
 

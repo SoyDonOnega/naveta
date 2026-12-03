@@ -139,7 +139,7 @@ const remember = () =>
     JSON.stringify({
       active,
       paths: Object.fromEntries(desks.map(d => [d.vault, d.path])),
-      tabs: Object.fromEntries(desks.map(d => [d.vault, { list: d.tabs, cur: d.cur }])),
+      tabs: Object.fromEntries(desks.map(d => [d.vault, { list: d.tabs, cur: d.cur, right: d.right?.path ?? null }])),
     }),
   )
 
@@ -155,7 +155,14 @@ const DESK = `
   <div class="editor"></div>
   <div class="empty">Move the pointer to the left edge to pick a note.<br>Swipe sideways with two fingers to change vault.</div>
   <div class="status label"></div>
-</main>`
+</main>
+<section class="right" hidden>
+  <div class="rp-head"><span class="rp-name"></span><button class="rp-close" title="Close the right side">×</button></div>
+  <div class="banner" hidden></div>
+  <div class="editor"></div>
+  <div class="empty" hidden></div>
+  <div class="status label"></div>
+</section>`
 
 // Theme presets. Desks take them in order (1st serif, 2nd mono, ...) unless the
 // config names a preset or overrides a value for that vault:
@@ -275,6 +282,7 @@ class Desk {
       const keep = this.tabs.filter(p => !gone(p))
       this.cur = Math.max(0, Math.min(this.cur - this.tabs.slice(0, this.cur).filter(gone).length, keep.length - 1))
       this.tabs = keep
+      if (gone(this.right?.path)) await this.closeRight()
       if (wasOpen) {
         if (this.tabs.length) await this.open(this.tabs[this.cur])
         else await this.close()
@@ -293,6 +301,7 @@ class Desk {
     this.tabs = this.tabs.map(moved)
     await refreshTree()
     if (this.path && moved(this.path) !== this.path) await this.open(moved(this.path))
+    if (this.right?.path && moved(this.right.path) !== this.right.path) await this.right.go(moved(this.right.path))
     renderTabs()
   }
   async moveItem(path) {
@@ -372,6 +381,7 @@ class Desk {
       const path = a.dataset.path
       items = [
         ['Open in new tab', () => this.openInNewTab(path)],
+        ['Open to the right', () => this.openRight(path)],
         null,
         ['Duplicate', () => this.duplicateItem(path)],
         ['Move to…', () => this.moveItem(path)],
@@ -528,6 +538,52 @@ class Desk {
     if (this.path) this.back.push(this.path)
     this.fwd.length = 0
     await this.open(path)
+  }
+
+  // --- the right side: a second note next to the first, with its own editor.
+  // It reuses the desk's own note machinery (open, save, live sync) on the
+  // right-hand DOM, so both sides behave exactly alike.
+  makeRight() {
+    const desk = this
+    const host = this.q('.right')
+    const r = Object.create(Desk.prototype)
+    Object.assign(r, { index: -1, vault: this.vault, node: this.node, el: this.el, path: null, crepe: null, timer: null,
+      back: [], fwd: [], tabs: [], cur: 0, scrolls: {}, theme: this.theme, label: this.label, settings: this.settings })
+    r.q = sel => (sel === '.main' ? host : host.querySelector(sel))
+    r.reveal = () => {}
+    r.go = async path => {
+      if (!path.startsWith(`${desk.vault}/`)) return desk.go(path)
+      await r.flush()
+      await r.open(path)
+      host.querySelector('.rp-name').textContent = path.split('/').pop().slice(0, -3)
+    }
+    host.querySelector('.editor').addEventListener('click', ev => r.click(ev))
+    host.querySelector('.rp-close').onclick = () => desk.closeRight()
+    return r
+  }
+  async openRight(path) {
+    const owner = desks.find(d => path.startsWith(`${d.vault}/`))
+    if (owner && owner !== this) {
+      show(owner.index, owner.index > this.index ? 1 : -1)
+      return owner.openRight(path)
+    }
+    if (!this.right) this.right = this.makeRight()
+    this.q('.right').hidden = false
+    this.el.classList.add('split')
+    if (this.index === active) document.body.classList.add('split-shown')
+    await this.right.go(path)
+    remember()
+  }
+  async closeRight() {
+    if (!this.right) return
+    await this.right.flush()
+    if (this.right.crepe) await this.right.crepe.destroy()
+    this.right = null
+    this.q('.right').hidden = true
+    this.q('.right .editor').replaceChildren()
+    this.el.classList.remove('split')
+    if (this.index === active) document.body.classList.remove('split-shown')
+    remember()
   }
 
   // --- tabs: each desk keeps its own; one tab shows no strip
@@ -756,6 +812,7 @@ function show(i, dir = 0, animate = true) {
     inEl.style.transform = 'translateX(0)'
   }
   document.body.dataset.desk = desks[next].vault // lets custom.css style the top bar per desk
+  document.body.classList.toggle('split-shown', !!desks[next].right)
   rollVisor(desks[next], animate ? dir : 0)
   renderTabs()
   syncUrl()
@@ -992,7 +1049,7 @@ window.addEventListener('keydown', ev => {
     localStorage.setItem('pinned', on ? '1' : '0')
   }
 })
-window.addEventListener('beforeunload', () => desks.forEach(d => void d.flush()))
+window.addEventListener('beforeunload', () => desks.forEach(d => (void d.flush(), void d.right?.flush())))
 
 // Diagnostic: which notes survive a round trip through the editor unchanged.
 window.navetaCheck = async () => {
@@ -1252,7 +1309,8 @@ await Promise.all(
     let p = startPath?.startsWith(`${d.vault}/`) ? startPath : (d.tabs[d.cur] ?? remembered.paths?.[d.vault])
     if (p && d.tabs.length && !d.tabs.includes(p)) d.tabs[d.cur] = p
     else if (p && d.tabs.includes(p)) d.cur = d.tabs.indexOf(p)
-    return p ? d.open(p).catch(() => {}) : null
+    const right = saved?.right
+    return (p ? d.open(p).catch(() => {}) : Promise.resolve()).then(() => right && d.openRight(right).catch(() => {}))
   }),
 )
 syncUrl()
@@ -1278,11 +1336,15 @@ async function sync() {
   if (syncing) return
   syncing = true
   try {
-    const qs = desks.filter(d => d.path).map(d => `p=${encodeURIComponent(d.path)}`).join('&')
+    const open = desks.flatMap(d => [d.path, d.right?.path]).filter(Boolean)
+    const qs = open.map(p => `p=${encodeURIComponent(p)}`).join('&')
     const { tree: sig, notes } = await (await fetch(`/api/changes?${qs}`)).json()
     if (treeSig !== null && sig !== treeSig) await refreshTree()
     treeSig = sig
-    for (const d of desks) if (d.path && d.path in notes) await d.onDiskChange(notes[d.path])
+    for (const d of desks) {
+      if (d.path && d.path in notes) await d.onDiskChange(notes[d.path])
+      if (d.right?.path && d.right.path in notes) await d.right.onDiskChange(notes[d.right.path])
+    }
   } catch {
     // server briefly unavailable: try again on the next tick
   } finally {

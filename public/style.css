@@ -208,3 +208,22 @@ body.has-tabs .desk .milkdown .ProseMirror { padding-top: 112px !important; }
 /* submenus in the right-click menu */
 .ctx button.has-sub::after { content: '\203A'; float: right; color: #777; }
 .ctx.sub { min-width: 170px; }
+
+/* split: a second note on the right, each side scrolls on its own */
+.right[hidden] { display: none; }
+.desk.split .main { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; }
+.right { position: absolute; top: 0; right: 0; bottom: 0; width: 50%; overflow-y: auto; border-left: 1px solid var(--line); }
+body.pinned .desk.split .main { width: calc((100% - var(--side-w)) / 2); }
+body.pinned .desk.split .right { width: calc((100% - var(--side-w)) / 2); }
+.rp-head { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--line); font: 12px/1.2 Inter, 'Helvetica Neue', Arial, sans-serif; color: var(--sub); }
+.rp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.rp-close { color: var(--sub); padding: 0 4px; font-size: 15px; line-height: 1; }
+.rp-close:hover { color: var(--ink); }
+.desk.split .milkdown .ProseMirror { padding-left: 32px !important; padding-right: 32px !important; }
+.right .milkdown .ProseMirror { padding-top: 28px !important; }
+.right .status { position: sticky; bottom: 12px; text-align: right; padding-right: 16px; }
+/* with a split, the top bar and the tabs sit over the left note */
+body.split-shown #visor, body.split-shown #tabs { left: 25%; max-width: calc(50vw - 24px); }
+body.split-shown.pinned #visor, body.split-shown.pinned #tabs,
+body.split-shown.side-shown #visor, body.split-shown.side-shown #tabs { left: calc(var(--side-w) + (100% - var(--side-w)) / 4); max-width: calc((100vw - var(--side-w)) / 2 - 24px); }
