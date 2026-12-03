@@ -15,6 +15,7 @@
 .desk[data-vault="Work"] .milkdown blockquote { border: 3px double #000 !important; padding: 8px 12px; color: #000; }
 .desk[data-vault="Work"] .milkdown code { background: #FFFFFF; border: 1px dotted #000; color: #000; }
 .desk[data-vault="Work"] .milkdown li::marker { content: '\25A0  '; font-size: .7em; }
+.desk[data-vault="Work"] .milkdown blockquote::before { display: none; }
 body[data-desk="Work"] #visor { background: #FFFFFF; border: 1px solid #000; border-radius: 0; box-shadow: 2px 2px 0 #000; color: #555; backdrop-filter: none; }
 body[data-desk="Work"] #visor .v { color: #000; font-family: Monaco, ui-monospace, monospace; }
 body[data-desk="Work"] #visor .n { color: #000; font-family: Monaco, ui-monospace, monospace; }

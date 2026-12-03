@@ -1,6 +1,9 @@
 import { Crepe } from '@milkdown/crepe'
 import { remarkStringifyOptionsCtx, editorViewCtx } from '@milkdown/kit/core'
 import { undo, redo } from '@milkdown/kit/prose/history'
+import { $prose } from '@milkdown/kit/utils'
+import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
+import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 
@@ -12,19 +15,133 @@ const state = { path: null, crepe: null, saved: '', mtimeMs: 0, front: '', timer
 const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 
 // [[Target#h|Alias]] -> [Alias](/__wiki/<encoded inner>); ![[X]] -> [X](/__embed/<encoded>)
+// A note is a .md file; images, PDFs and HTML pages open in a viewer instead.
+const isNote = p => /\.md$/i.test(p)
+const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
+// The name shown for a path: a note without .md, a file with its extension.
+const title = p => p.split('/').pop().replace(/\.md$/i, '')
+
+// Apply fn to the text outside code (fenced blocks and `inline code`), so a
+// [[link]] written inside code stays text.
+const CODE = /^[ \t>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t>]*\1[ \t]*(?=\n|$)|$(?![\s\S]))|(`+)(?!`)[^\n]*?\2(?!`)/gm
+function outsideCode(md, fn) {
+  let out = ''
+  let last = 0
+  for (const m of md.matchAll(CODE)) {
+    out += fn(md.slice(last, m.index)) + m[0]
+    last = m.index + m[0].length
+  }
+  return out + fn(md.slice(last))
+}
+
 function toEditor(md) {
-  return md
-    .replace(/!\[\[([^\]\n]+)\]\]/g, (_, inner) => `[${label(inner)}](/__embed/${encodeURIComponent(inner)})`)
-    .replace(/\[\[([^\]\n]+)\]\]/g, (_, inner) => `[${label(inner)}](/__wiki/${encodeURIComponent(inner)})`)
+  return outsideCode(md, t => t
+    // An Obsidian callout's marker ([!note]) becomes inline code, so the editor
+    // keeps it as it is and the page can draw the callout around it.
+    .replace(/^((?:[ \t]*>)+[ \t]*)\[!([\w-]+)\]([+-]?)/gm, (_, q, type, fold) => `${q}\`[!${type}]${fold}\``)
+    .replace(/!\[\[([^\]\n]+)\]\]/g, (_, inner) =>
+      IMAGE.test(inner.split('|')[0].split('#')[0].trim())
+        ? `![${label(inner)}](/__embed/${encodeURIComponent(inner)})`
+        : `[${label(inner)}](/__embed/${encodeURIComponent(inner)})`)
+    .replace(/\[\[([^\]\n]+)\]\]/g, (_, inner) => `[${label(inner)}](/__wiki/${encodeURIComponent(inner)})`))
 }
 function label(inner) {
   const [target, alias] = inner.split('|')
   return (alias ?? target).replace(/[[\]]/g, '')
 }
+// Obsidian things the editor draws on top of plain Markdown, without changing
+// the text: callouts (> [!note] Title) as coloured boxes, and ![[embeds]] of
+// notes, PDFs and HTML pages shown below their link. Done with decorations,
+// which the editor keeps when it redraws.
+const CALLOUT = { note: 'note', info: 'note', todo: 'note', abstract: 'abstract', summary: 'abstract', tldr: 'abstract',
+  tip: 'tip', hint: 'tip', important: 'tip', success: 'ok', check: 'ok', done: 'ok', question: 'question', help: 'question',
+  faq: 'question', warning: 'warn', caution: 'warn', attention: 'warn', failure: 'bad', fail: 'bad', missing: 'bad',
+  danger: 'bad', error: 'bad', bug: 'bad', example: 'example', quote: 'quote', cite: 'quote' }
+const obsidian = $prose(() => new Plugin({
+  key: new PluginKey('naveta-obsidian'),
+  props: {
+    decorations(state) {
+      const decos = []
+      const seen = {}
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === 'blockquote') {
+          const first = node.firstChild
+          const mark = first?.type.name === 'paragraph' ? first.firstChild : null
+          const m = mark?.isText && mark.marks.some(k => k.type.name === 'inlineCode') && mark.text.match(/^\[!([\w-]+)\][+-]?$/)
+          if (m) {
+            const type = m[1].toLowerCase()
+            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'callout', 'data-tone': CALLOUT[type] ?? 'note' }))
+            decos.push(Decoration.inline(pos + 2, pos + 2 + mark.nodeSize, { class: 'callout-mark', 'data-label': type }))
+            // The title is the rest of the first line; the line break after it shows.
+            let br = null
+            first.forEach((child, offset) => {
+              if (br === null && child.type.name === 'hardbreak') br = offset
+            })
+            const end = pos + 2 + (br ?? first.content.size)
+            if (end > pos + 2 + mark.nodeSize) decos.push(Decoration.inline(pos + 2 + mark.nodeSize, end, { class: 'callout-title' }))
+            if (br !== null) decos.push(Decoration.node(pos + 2 + br, pos + 3 + br, { class: 'callout-break' }))
+          }
+        }
+        if (node.isText) {
+          const link = node.marks.find(k => k.type.name === 'link' && k.attrs.href?.startsWith('/__embed/'))
+          if (link) {
+            const href = link.attrs.href
+            const n = (seen[href] = (seen[href] ?? 0) + 1)
+            decos.push(Decoration.widget(pos + node.nodeSize, () => embedView(href), { key: `${href}#${n}`, side: 1, stopEvent: () => true, ignoreSelection: true }))
+          }
+        }
+      })
+      return DecorationSet.create(state.doc, decos)
+    },
+  },
+}))
+
+// What ![[name]] shows below its link: the note itself (read-only, or the
+// part under #heading), or the PDF or HTML page in a frame.
+function embedView(href) {
+  const box = document.createElement('span')
+  box.className = 'embed'
+  box.contentEditable = 'false'
+  const inner = decodeURIComponent(href.slice('/__embed/'.length))
+  const path = resolve(inner, null)
+  if (!path) return box
+  if (!isNote(path)) {
+    const frame = document.createElement('iframe')
+    frame.src = `/api/file?path=${encodeURIComponent(path)}`
+    if (!/\.pdf$/i.test(path)) frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms')
+    box.classList.add('embed-frame')
+    box.append(frame)
+    return box
+  }
+  box.classList.add('embed-note')
+  ;(async () => {
+    const r = await fetch(`/api/note?path=${encodeURIComponent(path)}`)
+    if (!r.ok) return
+    let text = (await r.json()).text.replace(FRONT, '')
+    const head = inner.split('|')[0].split('#')[1]?.trim()
+    if (head) {
+      const lines = text.split('\n')
+      const at = lines.findIndex(l => /^#{1,6}\s/.test(l) && l.replace(/^#+\s*/, '').trim().toLowerCase() === head.toLowerCase())
+      if (at !== -1) {
+        const level = lines[at].match(/^#+/)[0].length
+        const end = lines.findIndex((l, k) => k > at && new RegExp(`^#{1,${level}}\\s`).test(l))
+        text = lines.slice(at, end === -1 ? undefined : end).join('\n')
+      }
+    }
+    const c = new Crepe({ root: box, defaultValue: toEditor(text.trim()),
+      features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false, [Crepe.Feature.Latex]: false, [Crepe.Feature.BlockEdit]: false } })
+    await c.create()
+    c.setReadonly(true)
+  })()
+  return box
+}
+
 function fromEditor(md) {
-  return md
+  const restored = md.replace(/^((?:[ \t]*>)+[ \t]*)`\[!([\w-]+)\]([+-]?)`/gm, (_, q, type, fold) => `${q}[!${type}]${fold}`)
+  return outsideCode(restored, t => t
+    .replace(/!\[[^\]\n]*\]\(\/__embed\/([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, enc) => `![[${decodeURIComponent(enc)}]]`)
     .replace(/\[[^\]\n]*\]\(\/__embed\/([^)\s]+)\)/g, (_, enc) => `![[${decodeURIComponent(enc)}]]`)
-    .replace(/\[[^\]\n]*\]\(\/__wiki\/([^)\s]+)\)/g, (_, enc) => `[[${decodeURIComponent(enc)}]]`)
+    .replace(/\[[^\]\n]*\]\(\/__wiki\/([^)\s]+)\)/g, (_, enc) => `[[${decodeURIComponent(enc)}]]`))
 }
 const norm = s => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n+$/, '')
 
@@ -260,16 +377,17 @@ class Desk {
     }
   }
   async renameItem(path) {
-    const isNote = path.endsWith('.md')
+    const note = isNote(path)
     const parts = path.split('/')
     const old = parts.pop().replace(/\.md$/, '')
     const name = await ask('Rename', old)
     if (!name || name === old) return
-    const to = `${parts.join('/')}/${name}${isNote ? '.md' : ''}`
+    const to = `${parts.join('/')}/${name}${note ? '.md' : ''}`
     try {
       await this.flush()
-      await api('/api/rename', { from: path, to })
+      const { relinked } = await api('/api/rename', { from: path, to })
       await this.followMove(path, to)
+      if (relinked) toast(`Links updated in ${relinked} note${relinked === 1 ? '' : 's'}`)
     } catch (err) {
       toast(err.message)
     }
@@ -316,8 +434,9 @@ class Desk {
     if (to === path) return
     try {
       await this.flush()
-      await api('/api/rename', { from: path, to })
+      const { relinked } = await api('/api/rename', { from: path, to })
       await this.followMove(path, to)
+      if (relinked) toast(`Links updated in ${relinked} note${relinked === 1 ? '' : 's'}`)
     } catch (err) {
       toast(err.message)
     }
@@ -388,7 +507,7 @@ class Desk {
         ['Open in new tab', () => this.openInNewTab(path)],
         ['Open to the right', () => this.openRight(path)],
         null,
-        ['Duplicate', () => this.duplicateItem(path)],
+        ...(isNote(path) ? [['Duplicate', () => this.duplicateItem(path)]] : []),
         ['Move to…', () => this.moveItem(path)],
         null,
         copy(path),
@@ -471,6 +590,7 @@ class Desk {
       a.href = `/?p=${encodeURIComponent(n.path)}`
       a.textContent = n.name
       a.dataset.path = n.path
+      if (n.file) a.className = 'file'
       a.onclick = ev => {
         ev.preventDefault()
         ev.metaKey ? this.openInNewTab(n.path) : this.go(n.path)
@@ -560,7 +680,7 @@ class Desk {
       if (!path.startsWith(`${desk.vault}/`)) return desk.go(path)
       await r.flush()
       await r.open(path)
-      host.querySelector('.rp-name').textContent = path.split('/').pop().slice(0, -3)
+      host.querySelector('.rp-name').textContent = title(path)
     }
     host.querySelector('.editor').addEventListener('click', ev => r.click(ev))
     host.querySelector('.rp-close').onclick = () => desk.closeRight()
@@ -672,6 +792,7 @@ class Desk {
   }
 
   async open(path) {
+    if (!isNote(path)) return this.view(path)
     const r = await fetch(`/api/note?path=${encodeURIComponent(path)}`)
     if (!r.ok) return void this.banner(`Cannot open ${path}: ${(await r.json()).error}`)
     const { text, mtimeMs } = await r.json()
@@ -701,6 +822,7 @@ class Desk {
     crepe.editor.config(ctx =>
       ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-', rule: '-' })),
     )
+    crepe.editor.use(obsidian)
     await crepe.create()
     this.crepe = crepe
     this.base = fromEditor(crepe.getMarkdown())
@@ -717,6 +839,45 @@ class Desk {
     }
     crepe.on(api => api.markdownUpdated(() => (this.schedule(), this.fitTablesSoon())))
     requestAnimationFrame(() => this.fitTables())
+    this.status('')
+  }
+
+  // Images, PDFs and HTML pages: shown, not edited. They reload when they
+  // change on disk, like notes. HTML runs sandboxed (see the server).
+  async view(path) {
+    const { notes } = await (await fetch(`/api/changes?p=${encodeURIComponent(path)}`)).json()
+    if (notes[path] === null) return void this.banner(`Cannot open ${path}: it is not there.`)
+    if (this.crepe) await this.crepe.destroy()
+    this.crepe = null
+    const host = this.q('.editor')
+    this.q('.empty').hidden = true
+    this.banner(null)
+    Object.assign(this, { path, saved: '', mtimeMs: notes[path], front: '', body: '', base: '' })
+    const src = `/api/file?path=${encodeURIComponent(path)}&v=${notes[path]}`
+    const box = document.createElement('div')
+    box.className = 'viewer'
+    if (IMAGE.test(path)) {
+      const img = document.createElement('img')
+      img.src = src
+      img.alt = title(path)
+      box.append(img)
+    } else {
+      const frame = document.createElement('iframe')
+      frame.src = src
+      frame.title = title(path)
+      if (!/\.pdf$/i.test(path)) frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms')
+      box.classList.add('frame')
+      box.append(frame)
+    }
+    host.replaceChildren(box)
+    if (this.tabs.length === 0) ((this.tabs = [path]), (this.cur = 0))
+    else this.tabs[this.cur] = path
+    if (this.index === active) renderTabs()
+    this.reveal(path)
+    emit('open', { desk: this, path })
+    if (this.index === active) syncUrl()
+    remember()
+    this.fitTables()
     this.status('')
   }
 
@@ -756,27 +917,46 @@ class Desk {
       if (!cols || avail <= 0) return
       const want = []
       const words = []
+      const ink = []
+      let pad = 0
       for (let j = 0; j < cols; j++) {
         let natural = 0
         let word = 0
+        let total = 0
         for (const r of rows) {
           const cell = r.cells[j]
           if (!cell) continue
           const cs = getComputedStyle(cell)
           // cs.font can be empty (a font-variant the shorthand cannot express): build it.
           ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
-          const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2
+          pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2
           for (const line of cell.innerText.split('\n')) natural = Math.max(natural, ctx.measureText(line).width + pad)
-          for (const w of cell.innerText.split(/\s+/)) word = Math.max(word, ctx.measureText(w).width + pad)
+          total += ctx.measureText(cell.innerText).width
+          // Words, dates and figures stay whole; long links, paths and code wrap.
+          for (const w of cell.innerText.split(/\s+/)) {
+            const plain = /^[\p{L}'’]+[.,;:!?)]*$/u.test(w)
+            const x = ctx.measureText(w).width
+            word = Math.max(word, (plain || x <= 100 ? x : 70) + pad)
+          }
         }
-        // A column never gets narrower than its longest word (a long link may wrap).
-        words.push(Math.min(Math.ceil(word) + 4, 220))
-        want.push(Math.min(natural, avail * 0.6))
+        words.push(Math.min(Math.ceil(word) + 4, 160))
+        want.push(Math.min(natural, avail * 0.7))
+        ink.push(total)
       }
-      // Too narrow even for one word per column (a split side, a phone): stack
-      // the table, one card per row, each value under its column's name.
+      // Too narrow for one word per column: first try tighter cells; if that is
+      // still too wide (a split side, a phone), stack the table, one card per
+      // row, each value under its column's name.
       const T = `${scope} > :nth-child(${i + 1}) table`
-      if (words.reduce((a, b) => a + b, 0) > avail) {
+      const sum = a => a.reduce((x, y) => x + y, 0)
+      const TIGHT = 14 // 6 px each side, plus the border
+      if (sum(words) > avail && pad > TIGHT && sum(words) - cols * (pad - TIGHT) <= avail) {
+        for (let j = 0; j < cols; j++) {
+          words[j] -= pad - TIGHT
+          want[j] -= pad - TIGHT
+        }
+        rules.push(`${T} td, ${T} th { padding-left: 6px !important; padding-right: 6px !important; }`)
+      }
+      if (sum(words) > avail) {
         const head = [...(rows[0]?.cells ?? [])].map(c => c.innerText.trim())
         rules.push(`${T}, ${T} tbody, ${T} tr, ${T} td { display: block !important; width: 100% !important; min-width: 0 !important; }`)
         rules.push(`${T} tr:has(> th) { display: none !important; }`)
@@ -788,13 +968,23 @@ class Desk {
         return
       }
       // Each column starts at its longest word; the room left goes to the columns
-      // with longer text, in proportion to how much more they would like.
-      const extra = avail - words.reduce((a, b) => a + b, 0)
-      const more = want.map((w, j) => Math.max(0, w - words[j]))
-      const asked = more.reduce((a, b) => a + b, 0)
-      const share = asked > extra ? extra / asked : 1
-      words.forEach((w, j) => {
-        const px = Math.floor(w + more[j] * share)
+      // with more text, never past what their longest line needs.
+      const width = [...words]
+      let extra = avail - words.reduce((a, b) => a + b, 0)
+      for (let round = 0; round < 4 && extra > 1; round++) {
+        const open = width.map((w, j) => (want[j] - w > 1 ? j : -1)).filter(j => j >= 0)
+        const weight = open.reduce((a, j) => a + ink[j], 0)
+        if (!open.length || !weight) break
+        let given = 0
+        for (const j of open) {
+          const add = Math.min(want[j] - width[j], (extra * ink[j]) / weight)
+          width[j] += add
+          given += add
+        }
+        extra -= given
+      }
+      width.forEach((w, j) => {
+        const px = Math.floor(w)
         rules.push(`${scope} > :nth-child(${i + 1}) tr > :nth-child(${j + 1}) { min-width: ${px}px !important; }`)
       })
     })
@@ -859,7 +1049,7 @@ function syncUrl() {
   updatePath(0)
   const url = d.path ? `/?p=${encodeURIComponent(d.path)}` : `/?d=${encodeURIComponent(d.vault)}`
   history.replaceState(null, '', url)
-  document.title = d.path ? d.path.split('/').pop().slice(0, -3) : d.vault
+  document.title = d.path ? title(d.path) : d.vault
 }
 
 // The desks form a circle: past the last comes the first. Only the desk that
@@ -945,7 +1135,7 @@ function updatePath(dir, relabel = false) {
       old.remove()
     }
   }
-  const parts = d.path ? d.path.slice(0, -3).split('/') : [d.vault]
+  const parts = d.path ? d.path.replace(/\.md$/i, '').split('/') : [d.vault]
   const folder = parts.length > 2 ? parts[parts.length - 2] : ''
   const note = d.path ? parts[parts.length - 1] : ''
   v.querySelector('.f').textContent = folder
@@ -1065,7 +1255,7 @@ function openSwitcher() {
       const vault = path.split('/')[0]
       const desk = desks.find(x => x.vault === vault)
       row.innerHTML = '<span class="n"></span><span class="v"></span>'
-      row.querySelector('.n').textContent = path.split('/').pop().slice(0, -3)
+      row.querySelector('.n').textContent = title(path)
       row.querySelector('.v').textContent = desk?.label ?? vault
       row.querySelector('.v').style.color = desk?.theme.tone ?? ''
       row.onclick = () => pick(k)
@@ -1152,7 +1342,7 @@ window.navetaCheck = async () => {
   const host = document.createElement('div')
   host.style.display = 'none'
   document.body.append(host)
-  for (const path of state.byName.values()) {
+  for (const path of [...state.byName.values()].filter(isNote)) {
     const { text } = await (await fetch(`/api/note?path=${encodeURIComponent(path)}`)).json()
     const m = text.match(FRONT)
     const rest = m ? text.slice(m[0].length) : text
@@ -1349,10 +1539,10 @@ function renderTabs() {
   strip.replaceChildren(...d.tabs.map((path, i) => {
     const t = document.createElement('div')
     t.className = i === d.cur ? 'tab on' : 'tab'
-    t.title = path.slice(d.vault.length + 1, -3)
+    t.title = path.slice(d.vault.length + 1).replace(/\.md$/i, '')
     const name = document.createElement('button')
     name.className = 'nm'
-    name.textContent = path.split('/').pop().slice(0, -3)
+    name.textContent = title(path)
     name.onclick = () => d.switchTab(i)
     const x = document.createElement('button')
     x.className = 'x'
@@ -1412,7 +1602,7 @@ await Promise.all(
   desks.map(d => {
     const saved = remembered.tabs?.[d.vault]
     if (saved?.list?.length) {
-      d.tabs = saved.list.filter(p => state.byName.has(p.split('/').pop().slice(0, -3).toLowerCase()))
+      d.tabs = saved.list.filter(p => state.byName.has(title(p).toLowerCase()))
       d.cur = Math.min(saved.cur ?? 0, Math.max(0, d.tabs.length - 1))
     }
     let p = startPath?.startsWith(`${d.vault}/`) ? startPath : (d.tabs[d.cur] ?? remembered.paths?.[d.vault])

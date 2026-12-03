@@ -3,7 +3,7 @@
 // or folder sent to the trash is moved to the trash folder.
 import { createServer } from 'node:http'
 import { readFile, writeFile, stat, readdir, realpath, mkdir, copyFile, rename } from 'node:fs/promises'
-import { watch } from 'node:fs'
+import { watch, createReadStream } from 'node:fs'
 import { brotliCompressSync, constants as Z } from 'node:zlib'
 import { join, extname, basename, dirname, sep, isAbsolute, resolve } from 'node:path'
 import { tmpdir, platform } from 'node:os'
@@ -54,13 +54,21 @@ const settingsOf = name => {
 
 const backedUp = new Set()
 
+// Files Naveta shows besides notes: images, PDFs and HTML pages.
+const VIEW = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.avif': 'image/avif', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.html': 'text/html', '.htm': 'text/html',
+}
+const kindOf = p => (extname(p).toLowerCase() === '.md' ? 'note' : VIEW[extname(p).toLowerCase()] ? 'file' : 'dir')
+
 // Resolve a vault-relative path inside a configured vault, or throw. `kind`:
-// 'note' (.md), 'dir', or 'any'. With `mustExist: false` the last part may be new.
+// 'note' (.md), 'file' (one of VIEW), 'dir', or 'any'. With `mustExist: false` the last part may be new.
 async function inside(rel, { kind = 'note', mustExist = true } = {}) {
   if (typeof rel !== 'string' || rel === '' || rel.includes('\0')) throw new Error('bad path')
   const parts = rel.split('/')
   if (parts.some(p => p === '' || p === '.' || p === '..')) throw new Error('bad path')
   if (kind === 'note' && extname(rel).toLowerCase() !== '.md') throw new Error('not a .md file')
+  if (kind === 'file' && !VIEW[extname(rel).toLowerCase()]) throw new Error('not a file Naveta shows')
   if (!VAULTS.includes(parts[0])) throw new Error('not in a configured vault')
   const rootReal = await realpath(ROOT)
   if (mustExist) {
@@ -89,6 +97,7 @@ async function walk(dir, rel) {
     const r = `${rel}/${e.name}`
     if (e.isDirectory()) out.push({ name: e.name, path: r, children: await walk(join(dir, e.name), r) })
     else if (extname(e.name).toLowerCase() === '.md') out.push({ name: e.name.slice(0, -3), path: r })
+    else if (VIEW[extname(e.name).toLowerCase()]) out.push({ name: e.name, path: r, file: true })
   }
   // Folders first, then notes, as in Obsidian.
   return [...out.filter(n => n.children), ...out.filter(n => !n.children)]
@@ -137,6 +146,86 @@ for (const v of VAULTS) {
   } catch {
     // No recursive watching on this system: pages fall back to asking.
   }
+}
+
+// One copy of the original per note per server run, before its first write.
+async function backupOnce(real) {
+  if (backedUp.has(real)) return
+  await mkdir(BACKUPS, { recursive: true })
+  await copyFile(real, join(BACKUPS, `${Date.now()}-${basename(real)}`))
+  backedUp.add(real)
+}
+
+// After a rename or move, point the [[links]] and ![[embeds]] in the vault's
+// notes at the new place, as Obsidian does: links by path follow the new path,
+// links by name follow the new name when that name was not used twice. The
+// heading (#...) and the alias (|...) stay as they were. Returns how many notes
+// changed; each is backed up first.
+async function relink(from, to) {
+  const [vault, ...a] = from.split('/')
+  const [vault2, ...b] = to.split('/')
+  if (vault !== vault2) return 0
+  const strip = p => p.replace(/\.md$/i, '')
+  const low = p => strip(p).toLowerCase()
+  const isDir = kindOf(from) === 'dir'
+  const oldRel = a.join('/')
+  const newRel = b.join('/')
+  const oldBase = low(a.at(-1))
+  const items = []
+  const notes = []
+  const collect = nodes => {
+    for (const n of nodes) {
+      if (n.children) collect(n.children)
+      else {
+        items.push(n.path)
+        if (!n.file) notes.push(n.path)
+      }
+    }
+  }
+  collect((await cachedTree(true)).tree.find(v => v.name === vault)?.children ?? [])
+  const byName = !isDir && !items.some(p => p !== to && low(p.split('/').pop()) === oldBase)
+  let count = 0
+  for (const rel of notes) {
+    const real = join(ROOT, rel)
+    const text = await readFile(real, 'utf8').catch(() => null)
+    if (text === null) continue
+    const next = text.replace(/(!?)\[\[([^\]\n]+?)\]\]/g, (whole, bang, inner) => {
+      const m = inner.match(/^([^#|]*?)(#[^|]*?)?(\\?\|[\s\S]*)?$/)
+      if (!m) return whole
+      const [, raw, hash = '', alias = ''] = m
+      const t = raw.trim()
+      if (!t) return whole
+      const md = /\.md$/i.test(t) ? '.md' : ''
+      let out = null
+      if (isDir) {
+        if (t.toLowerCase().startsWith(`${oldRel.toLowerCase()}/`)) out = newRel + t.slice(oldRel.length)
+      } else if (low(t) === low(oldRel)) {
+        out = strip(newRel) + md
+      } else if (!t.includes('/') && low(t) === oldBase && byName) {
+        out = strip(b.at(-1)) + md
+      }
+      return out === null || out === t ? whole : `${bang}[[${out}${hash}${alias}]]`
+    })
+    if (next !== text) {
+      await backupOnce(real)
+      await writeFile(real, next, 'utf8')
+      count++
+    }
+  }
+  return count
+}
+
+// The first file whose path ends with the name asked for (an Obsidian embed).
+function findFile(nodes, want) {
+  for (const n of nodes) {
+    if (n.children) {
+      const hit = findFile(n.children, want)
+      if (hit) return hit
+    } else if (n.file && (n.path.toLowerCase() === want || n.path.toLowerCase().endsWith(`/${want}`))) {
+      return n.path
+    }
+  }
+  return null
 }
 
 // Static files: compressed once with Brotli and kept in memory until they change.
@@ -202,7 +291,37 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
   const json = async () => JSON.parse(await body(req))
+  // Only this page may change files. A web page open elsewhere (or an HTML file
+  // shown here, which runs sandboxed) could otherwise send requests to this
+  // local server; browsers tell where a request comes from in Origin.
+  const host = req.headers.host ?? ''
+  const local = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)
+  const origin = req.headers.origin
+  if (!local || (req.method !== 'GET' && req.method !== 'HEAD' && origin !== undefined && origin !== `http://${host}`)) {
+    return send(res, 403, { error: 'not allowed from there' })
+  }
   try {
+    // A file to show (image, PDF, HTML), by its path; /__embed/<name> finds it
+    // by name, as Obsidian's ![[name]] does.
+    if (url.pathname === '/api/file' || url.pathname.startsWith('/__embed/')) {
+      let rel = url.searchParams.get('path')
+      if (url.pathname.startsWith('/__embed/')) {
+        const want = decodeURIComponent(url.pathname.slice(9)).split('|')[0].split('#')[0].trim().toLowerCase()
+        rel = findFile((await cachedTree()).tree, want)
+        if (!rel) return send(res, 404, 'not found', 'text/plain')
+      }
+      const real = await inside(rel, { kind: 'file' })
+      const s = await stat(real)
+      const tag = `"${s.size}-${s.mtimeMs}"`
+      if (req.headers['if-none-match'] === tag) return void res.writeHead(304, { etag: tag }).end()
+      const type = VIEW[extname(real).toLowerCase()]
+      const head = { 'content-type': type, 'content-length': s.size, 'cache-control': 'no-cache', etag: tag }
+      // HTML runs in a sandbox: its scripts work but it cannot reach Naveta or your files.
+      if (type === 'text/html' || type === 'image/svg+xml') head['content-security-policy'] = 'sandbox allow-scripts allow-popups allow-forms'
+      res.writeHead(200, head)
+      return void createReadStream(real).pipe(res)
+    }
+
     if (url.pathname === '/api/tree') return send(res, 200, (await cachedTree()).tree)
 
     // Live updates: one message each time something in the vaults changed.
@@ -231,7 +350,7 @@ createServer(async (req, res) => {
       const { hash: h } = await cachedTree(url.searchParams.has('fresh'))
       const notes = {}
       for (const p of url.searchParams.getAll('p')) {
-        notes[p] = await inside(p).then(r => stat(r)).then(s => s.mtimeMs).catch(() => null)
+        notes[p] = await inside(p, { kind: kindOf(p) }).then(r => stat(r)).then(s => s.mtimeMs).catch(() => null)
       }
       return send(res, 200, { tree: h, notes })
     }
@@ -248,13 +367,7 @@ createServer(async (req, res) => {
       const s = await stat(real)
       if (s.mtimeMs !== mtimeMs) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
       if (typeof text !== 'string') throw new Error('bad text')
-      if (!backedUp.has(real)) {
-        // One copy of the original per note per server run, before its first write.
-        const to = join(BACKUPS, `${Date.now()}-${basename(real)}`)
-        await mkdir(BACKUPS, { recursive: true })
-        await copyFile(real, to)
-        backedUp.add(real)
-      }
+      await backupOnce(real)
       await writeFile(real, text, 'utf8')
       return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
     }
@@ -276,15 +389,16 @@ createServer(async (req, res) => {
     // Rename or move a note or folder within the vaults.
     if (url.pathname === '/api/rename' && req.method === 'POST') {
       const { from, to } = await json()
-      const isNote = extname(from).toLowerCase() === '.md'
-      const src = await inside(from, { kind: isNote ? 'note' : 'dir' })
+      const kind = kindOf(from)
+      const src = await inside(from, { kind })
       if (from.split('/').length === 1) throw new Error('a vault itself cannot be renamed here')
       if (!validName(basename(to).replace(/\.md$/i, ''))) throw new Error('that name is not allowed')
-      const dst = await inside(to, { kind: isNote ? 'note' : 'dir', mustExist: false })
+      if (kindOf(to) !== kind) throw new Error('keep the same kind of file')
+      const dst = await inside(to, { kind, mustExist: false })
       if (await exists(dst)) throw new Error('something with that name is already there')
       await rename(src, dst)
       treeCache = null
-      return send(res, 200, { path: to })
+      return send(res, 200, { path: to, relinked: await relink(from, to) })
     }
 
     // Duplicate a note next to itself: "Name 1.md", "Name 2.md"...
@@ -303,8 +417,7 @@ createServer(async (req, res) => {
     // Reveal a note or folder in the file manager, or open a note in its default app.
     if (url.pathname === '/api/reveal' && req.method === 'POST') {
       const { path, open } = await json()
-      const isNote = extname(path).toLowerCase() === '.md'
-      const real = await inside(path, { kind: isNote ? 'note' : 'dir' })
+      const real = await inside(path, { kind: kindOf(path) })
       osOpen(real, !open)
       return send(res, 200, { ok: true })
     }
@@ -312,16 +425,14 @@ createServer(async (req, res) => {
     // The absolute path on disk, for "Copy path".
     if (url.pathname === '/api/abs' && req.method === 'GET') {
       const path = url.searchParams.get('path')
-      const isNote = extname(path).toLowerCase() === '.md'
-      return send(res, 200, { abs: await inside(path, { kind: isNote ? 'note' : 'dir' }) })
+      return send(res, 200, { abs: await inside(path, { kind: kindOf(path) }) })
     }
 
     // Move to trash: never deleted, only moved (see trashDir).
     if (url.pathname === '/api/trash' && req.method === 'POST') {
       const { path } = await json()
-      const isNote = extname(path).toLowerCase() === '.md'
       if (path.split('/').length === 1) throw new Error('a vault itself cannot be trashed here')
-      const src = await inside(path, { kind: isNote ? 'note' : 'dir' })
+      const src = await inside(path, { kind: kindOf(path) })
       // In the vault's own .trash the vault name is left out; a shared trash keeps it.
       const [vault, ...rest] = path.split('/')
       const dir = join(trashDir(vault), dirname(config.trash ? path : rest.join('/')))

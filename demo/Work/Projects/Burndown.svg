@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" font-family="Inter, Helvetica, Arial, sans-serif">
+  <rect width="640" height="300" fill="#FFFFFF"/>
+  <g stroke="#CCCCCC" stroke-width="1">
+    <line x1="60" y1="40" x2="60" y2="250"/><line x1="60" y1="250" x2="600" y2="250"/>
+  </g>
+  <g fill="#666666" font-size="12">
+    <text x="60" y="272">Mon</text><text x="195" y="272">Tue</text><text x="330" y="272">Wed</text><text x="465" y="272">Thu</text><text x="580" y="272">Fri</text>
+    <text x="20" y="45">12</text><text x="26" y="254">0</text>
+  </g>
+  <polyline points="60,40 600,250" fill="none" stroke="#0A0A0A" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <polyline points="60,40 195,75 330,145 465,140 600,200" fill="none" stroke="#0A0A0A" stroke-width="2.5"/>
+  <text x="470" y="128" font-size="12" fill="#0A0A0A">the cups</text>
+  <text x="60" y="24" font-size="13" font-weight="600" fill="#0A0A0A">Tasks left this week</text>
+</svg>

@@ -1,18 +1,18 @@
-/* Naveta look: from-your-notes. Demo vault "Home"; replace Home with your vault's name.
+/* Naveta look: from-your-notes. Demo vault "Work"; replace Work with your vault's name.
    Goes in custom/custom.css. Its entry in naveta.config.json "vaults":
-   {"name": "Home", "label": "Matchday", "preset": "sans", "shape": "square", "visor": "#E8D44D", "bg": "#123B24", "side": "#0F3320", "ink": "#F3F1E6", "sub": "#A9BFA8", "line": "#2E5A3E", "tone": "#E8D44D", "font": "'Avenir Next Condensed', 'Arial Narrow', Inter, sans-serif", "size": "16px", "leading": "1.6", "radius": "0", "texture": "repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 90px, transparent 90px 180px)"}
+   {"name": "Work", "label": "Whiteboard", "preset": "sans", "shape": "square", "visor": "#FFFFFF", "bg": "#F4F5F2", "side": "#ECEEEA", "ink": "#1C2430", "sub": "#6B7380", "line": "#D5D9DE", "tone": "#1F5FBF", "font": "'Avenir Next', Inter, sans-serif", "size": "16px", "leading": "1.6", "radius": "4px", "texture": "linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0) 40%)"}
 */
 
-/* from your notes: Home holds a Sunday league and some plants, so it became matchday: chalk on mown grass, a league table, a yellow card, a scoreboard on top */
-.desk[data-vault="Home"] .milkdown h1 { text-transform: uppercase; font-weight: 700; letter-spacing: .02em; }
-.desk[data-vault="Home"] .milkdown h2 { text-transform: uppercase; font-size: 14px !important; font-weight: 600; letter-spacing: .14em; color: #F3F1E6 !important;
-  border-bottom: 2px solid rgba(243,241,230,.55) !important; padding-bottom: 6px; border-top: 0 !important; }
-.desk[data-vault="Home"] .milkdown table { font-variant-numeric: tabular-nums; }
-.desk[data-vault="Home"] .milkdown th { color: #E8D44D !important; text-transform: uppercase; font-size: 11px; letter-spacing: .1em; }
-.desk[data-vault="Home"] .milkdown td, .desk[data-vault="Home"] .milkdown th { border-color: rgba(243,241,230,.18) !important; }
-.desk[data-vault="Home"] .milkdown tbody tr:nth-child(2) td { font-weight: 700; }
-.desk[data-vault="Home"] .milkdown ol li::marker { color: #E8D44D; font-weight: 700; }
-.desk[data-vault="Home"] .milkdown blockquote { border-left: 6px solid #E8D44D !important; border-radius: 2px; font-style: italic; color: #DCE6D8; }
-body[data-desk="Home"] #visor { background: #0A0A0A; border: 1px solid #2A2A2A; border-radius: 2px; box-shadow: 0 6px 18px rgba(0,0,0,.45); color: #8C8C8C; }
-body[data-desk="Home"] #visor .v { font-family: 'JetBrains Mono', ui-monospace, monospace; color: #E8D44D; }
-body[data-desk="Home"] #visor .n { color: #F3F1E6; }
+/* from your notes: Work holds a launch plan and Monday's meeting, so it became the meeting-room whiteboard: marker headings, a drawn table, a sticky note for the quote, the top bar as the board's ledge */
+.desk[data-vault="Work"] .milkdown h1, .desk[data-vault="Work"] .milkdown h2 { font-family: 'Marker Felt', 'Chalkboard SE', 'Avenir Next', sans-serif; font-weight: 400; letter-spacing: 0; }
+.desk[data-vault="Work"] .milkdown h1 { color: #1C2430; }
+.desk[data-vault="Work"] .milkdown h2 { color: #1F5FBF !important; text-transform: none; font-size: 22px !important; border: 0 !important; }
+.desk[data-vault="Work"] .milkdown td, .desk[data-vault="Work"] .milkdown th { border: 0 !important; border-bottom: 2px solid rgba(28,36,48,.55) !important; }
+.desk[data-vault="Work"] .milkdown th { font-family: 'Marker Felt', 'Chalkboard SE', sans-serif; font-weight: 400; color: #C0392B; font-size: 17px; }
+.desk[data-vault="Work"] .milkdown ol li::marker { font-family: 'Marker Felt', 'Chalkboard SE', sans-serif; color: #1F5FBF; }
+.desk[data-vault="Work"] .milkdown blockquote { background: #FFE98A; border: 0 !important; color: #1C2430; padding: 12px 14px; transform: rotate(-1deg);
+  box-shadow: 0 6px 10px -6px rgba(0,0,0,.35); width: fit-content; max-width: 70%; }
+.desk[data-vault="Work"] .milkdown blockquote::before { display: none; }
+body[data-desk="Work"] #visor { background: #D9DCE0; border: 0; border-bottom: 3px solid #A9AEB5; border-radius: 3px; box-shadow: 0 3px 6px rgba(0,0,0,.15); color: #6B7380; backdrop-filter: none; }
+body[data-desk="Work"] #visor .v { color: #1F5FBF; }
+body[data-desk="Work"] #visor .n { color: #1C2430; }

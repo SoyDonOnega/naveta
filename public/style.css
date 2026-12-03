@@ -227,3 +227,35 @@ body.pinned .desk.split .right { width: calc((100% - var(--side-w)) / 2); }
 body.split-shown #visor, body.split-shown #tabs { left: 25%; max-width: calc(50vw - 24px); }
 body.split-shown.pinned #visor, body.split-shown.pinned #tabs,
 body.split-shown.side-shown #visor, body.split-shown.side-shown #tabs { left: calc(var(--side-w) + (100% - var(--side-w)) / 4); max-width: calc((100vw - var(--side-w)) / 2 - 24px); }
+
+/* Images, PDFs and HTML pages: shown in the page, not edited. */
+.tree a.file { color: var(--sub); }
+.viewer { padding: 8px 0 32px; }
+.viewer img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: var(--radius, 6px); }
+.viewer.frame iframe { display: block; width: 100%; height: calc(100vh - 120px); border: 1px solid var(--line); border-radius: var(--radius, 6px); background: #FFFFFF; }
+.milkdown img[src^="/__embed/"] { max-width: 100%; }
+
+/* Obsidian callouts: > [!type] Title, drawn as a box; the marker shows as its type. */
+.milkdown blockquote.callout { --c: #6E9BD8; border-left: 3px solid var(--c) !important; background: color-mix(in srgb, var(--c) 10%, transparent); border-radius: 4px; padding: 8px 14px !important; }
+.milkdown blockquote.callout::before { display: none; }
+.milkdown .callout-title { font-weight: 600; }
+.milkdown .callout-break { display: block; height: 4px; }
+.milkdown blockquote.callout code:has(> .callout-mark) { background: none; padding: 0; border: 0; }
+.milkdown .callout-mark { font-size: 0; }
+.milkdown .callout-mark::before { content: attr(data-label); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .1em; text-transform: uppercase; color: var(--c); margin-right: 8px; }
+.milkdown blockquote.callout[data-tone="abstract"] { --c: #4FB3BF; }
+.milkdown blockquote.callout[data-tone="tip"] { --c: #4FB3BF; }
+.milkdown blockquote.callout[data-tone="ok"] { --c: #5DB075; }
+.milkdown blockquote.callout[data-tone="question"] { --c: #D9B44A; }
+.milkdown blockquote.callout[data-tone="warn"] { --c: #E0913A; }
+.milkdown blockquote.callout[data-tone="bad"] { --c: #E0605A; }
+.milkdown blockquote.callout[data-tone="example"] { --c: #9C7BD8; }
+.milkdown blockquote.callout[data-tone="quote"] { --c: #9A9A9A; }
+
+/* ![[embeds]]: the note, PDF or page below its link. */
+.milkdown .embed { display: block; margin: 8px 0 4px; }
+.milkdown .embed-note { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; }
+.milkdown .embed-note .milkdown { background: none; }
+.milkdown .embed-note .milkdown, .milkdown .embed-note .ProseMirror { padding: 0 !important; margin: 0 !important; }
+.milkdown .embed-note .ProseMirror > * { margin-left: 0 !important; }
+.milkdown .embed-frame iframe { display: block; width: 100%; height: 480px; border: 1px solid var(--line); border-radius: 6px; background: #FFFFFF; }

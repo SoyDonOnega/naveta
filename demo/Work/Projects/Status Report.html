@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Status Report</title>
+<style>
+  body { font: 15px/1.5 Inter, Helvetica, Arial, sans-serif; color: #0A0A0A; background: #FAFAF8; margin: 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p.sub { color: #666666; margin: 0 0 24px; }
+  .row { display: flex; gap: 16px; } .card { flex: 1; border: 1px solid #CCCCCC; padding: 16px; }
+  .k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #666666; } .v { font-size: 28px; margin-top: 4px; }
+  button { margin-top: 24px; font: inherit; border: 1px solid #0A0A0A; background: #FFFFFF; padding: 6px 12px; cursor: pointer; }
+</style>
+<h1>Coffee robot: status</h1>
+<p class="sub">Week 3. An HTML page in the vault, shown as it is.</p>
+<div class="row">
+  <div class="card"><div class="k">Done</div><div class="v">1 / 3</div></div>
+  <div class="card"><div class="k">Cups found</div><div class="v" id="cups">0</div></div>
+  <div class="card"><div class="k">Coffee left</div><div class="v">low</div></div>
+</div>
+<button onclick="cups.textContent = +cups.textContent + 1">Found a cup</button>
+</html>

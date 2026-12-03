@@ -18,7 +18,7 @@ git clone https://github.com/SoyDonOnega/naveta ~/naveta
 cd ~/naveta && npm run demo
 ```
 
-Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a launch plan, Monday's meeting notes, a coffee robot and some opinionated plants. You can edit them: they are just files in `demo/`.
+Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a launch plan, Monday's meeting notes with a chart, a PDF agenda and an HTML status page, a coffee robot and some opinionated plants. You can edit them: they are just files in `demo/`.
 
 ## What it does
 
@@ -27,16 +27,20 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 - **Edit in place.** Notes open formatted; you type on the formatted text and use `/` for blocks. Changes save themselves about a second after you stop typing. Pages scroll only down: tables and code wrap to the page width.
 - **Tabs.** Each desk keeps several notes open in a strip under the top bar. `Cmd`-click a note or a link, or choose *Open in new tab*; `Cmd+Option+←/→` moves between tabs, `Cmd+Option+W` closes one. Tabs are remembered per desk.
 - **Two notes side by side.** *Open to the right* splits the desk: the second note has its own editor, saves and syncs like the first, and its links open on that side. The × in its corner closes it.
+- **Images, PDFs and pages.** They sit in the sidebar next to your notes and open in place: images as images, PDFs in the browser's viewer, HTML pages running in a sandbox that cannot reach your files.
+- **Obsidian's own syntax.** `> [!tip]` callouts show as boxes, `![[embeds]]` show the image, the note (or the part under `#heading`), the PDF or the page right below the link, and the file keeps its text exactly as Obsidian wrote it. Renaming or moving a note, file or folder updates the `[[links]]` to it in the other notes of the vault.
 - **Create and organise.** New notes and folders from the sidebar or a shortcut. Right-click a note to open it in a new tab or to the right, duplicate it, move it to another folder, copy its path or `[[link]]`, open it in its default app, reveal it in Finder, rename it or delete it. Delete moves it to a trash folder (by default the vault's `.trash`, as in Obsidian); nothing is erased.
 - **Navigate.** `[[wiki links]]` open the linked note, on its own desk if it lives in another vault. `Cmd+Option+K` finds any note in any vault.
-- **Always live.** Every 1.5 s it checks your folders: a note changed in Obsidian, on your phone or by Claude reloads on its own, and new or moved notes show up in the sidebar. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
+- **Always live.** The server watches your folders and tells the page the moment something changes, and the page still checks its open notes every 1.5 s: a note changed in Obsidian, on your phone or by Claude reloads on its own, and new or moved notes show up in the sidebar. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
 - **With or without Obsidian.** On an Obsidian vault both work on the same files at the same time, and Obsidian keeps its links, graph and history. Without Obsidian everything still works on plain folders.
 - **Careful with your files.** Saving rewrites only the blocks you edited; every other block goes back byte for byte, frontmatter included. Before its first write to a note in a session, the original is copied to your temp folder (`naveta-backups`). A note the editor cannot line up block by block opens read-only.
-- **Local only.** The server listens on 127.0.0.1 and works only inside the folders you configure.
+- **Local only.** The server listens on 127.0.0.1, works only inside the folders you configure and accepts changes only from its own page, not from other websites.
 
-![Two tabs under the top bar, and the right-click menu of a note with its Copy path submenu](docs/sidebar.jpg)
+![The sidebar with notes, an image and an HTML page, and the right-click menu of a note with its Copy path submenu](docs/sidebar.jpg)
 
-![A desk split in two: the launch plan on the left, Monday's meeting notes on the right](docs/split.jpg)
+![A desk split in two: the launch plan on the left, Monday's meeting notes with an embedded chart on the right](docs/split.jpg)
+
+![A tip callout drawn as a box, and the Risks section of another note embedded below its link](docs/obsidian.jpg)
 
 ![Cmd+Option+K finds a note in any vault](docs/search.jpg)
 
@@ -137,11 +141,11 @@ Each desk of the demo below was styled by one request. What Claude wrote is in [
 
 ![Ideas in anime style: dotted night background, pink highlighted title, speech-bubble top bar](docs/look-anime.jpg)
 
-**"Look at what is in Home and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
+**"Look at what is in Work and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
 
-Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Home holds a Sunday league and some plants, so it became matchday: chalk on mown grass, a league table with aligned figures, a yellow card for the quote and a scoreboard on top, renamed *Matchday*.
+Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Work holds a launch plan and Monday's meeting, so it became the meeting-room whiteboard: marker headings in blue, a table drawn in marker, a sticky note for the quote and the board's ledge on top, renamed *Whiteboard*.
 
-![Home styled from its notes as matchday: mown-grass stripes, chalk headings, a league table, a scoreboard top bar](docs/look-notes.jpg)
+![Work styled from its notes as a whiteboard: marker headings, a drawn table, a yellow sticky note, a grey ledge on top](docs/look-notes.jpg)
 
 Try it on your own vaults with `/naveta style each desk from what is in it`.
 
@@ -151,8 +155,6 @@ Open the browser console on the page and run `await navetaCheck()`. It opens eve
 
 ## Beta: known limits
 
-- Images and `![[embeds]]` show as links, not inline. Callouts show as quotes.
-- Renaming a note does not update `[[links]]` to it in other notes (Obsidian does, if you rename there).
 - The swipe and the hidden sidebar are made for a Mac trackpad.
 
 Found something odd? Open an issue.
