@@ -80,7 +80,7 @@ These rules come from the [Vercel Web Interface Guidelines](https://github.com/v
 
 1. **Name the purpose first:** feedback, where something came from, a change of state, or delight. Delight only for rare moments the person causes. No purpose, no effect.
 2. **Nothing moves on its own.** No idle loops, wandering creatures or ambient animation. Motion answers something the person did. (Anything that plays more than 5 seconds needs a way to stop it.)
-3. **Things used many times a day do not animate.** Keyboard shortcuts, search, switching desks with `Cmd+number`: instant.
+3. **Things used many times a day do not animate.** Keyboard shortcuts, search, switching tabs with `Ctrl+number`: instant.
 4. **Only `transform` and `opacity`** (and `clip-path`). Never `transition: all`. Never `scale(0)`: start from `0.95` and transparent.
 5. **Short and eased out:** 150–300 ms, `ease-out` or `cubic-bezier(.2,.7,.2,1)`, never `ease-in` on something appearing.
 6. **Respect reduced motion.** Every effect ships with `@media (prefers-reduced-motion: reduce)` or a `matchMedia` check that removes the movement.

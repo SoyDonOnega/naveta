@@ -45,7 +45,7 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 | Keys | Does |
 |---|---|
 | Two-finger swipe | next or previous desk |
-| `Cmd+1` … `Cmd+9` | go to a tab, left to right (`Cmd+9` the last) |
+| `Ctrl+1` … `Ctrl+9` | go to a tab, left to right (`Ctrl+9` the last; `Cmd+number` also works in a plain browser) |
 | `Cmd+Option+K` | find a note in any vault |
 | `Cmd+Option+N` | new note, in the folder you are in |
 | `Cmd+Option+F` | new folder, in the folder you are in |
@@ -53,7 +53,7 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 | `Cmd+Option+←` / `→` | previous / next tab |
 | `Cmd+Option+W` | close the tab |
 
-They stay clear of the Claude app's own shortcuts (`Cmd+K` is its command palette, `Cmd+\` closes a pane).
+They stay clear of the Claude app's own shortcuts (`Cmd+K` is its command palette, `Cmd+\` closes a pane, `Cmd+number` is its own). Click inside the Naveta pane first so the keys reach it.
 
 ## Set up with your own notes
 

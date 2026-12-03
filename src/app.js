@@ -1085,8 +1085,9 @@ function openSwitcher() {
 
 // Shortcuts. Claude's own menus already use Cmd+K (command palette) and Cmd+\
 // (close pane), so ours live under Cmd+Option, which Claude leaves free:
-// Cmd+1..9 open the tabs of the desk in view, left to right (Cmd+9 the last,
-// as in browsers); Cmd+Option+Left/Right previous/next tab; Cmd+Option+W close
+// Ctrl+1..9 open the tabs of the desk in view, left to right (Ctrl+9 the last).
+// Ctrl, because the Claude app keeps Cmd+number for itself; Cmd+number still
+// works in a plain browser. Cmd+Option+Left/Right previous/next tab; Cmd+Option+W close
 // the tab; Cmd+Option+K find a note; Cmd+Option+N new note and Cmd+Option+F new
 // folder, in the folder of the note you are on. Desks change with the swipe.
 window.addEventListener('keydown', ev => {
