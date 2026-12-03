@@ -18,7 +18,7 @@ git clone https://github.com/SoyDonOnega/naveta ~/naveta
 cd ~/naveta && npm run demo
 ```
 
-Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a coffee robot, a Sunday league table and some opinionated plants. You can edit them: they are just files in `demo/`.
+Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Ideas, Code, Home) with a launch plan, Monday's meeting notes, a coffee robot and some opinionated plants. You can edit them: they are just files in `demo/`.
 
 ## What it does
 
@@ -36,7 +36,7 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 
 ![Two tabs under the top bar, and the right-click menu of a note with its Copy path submenu](docs/sidebar.jpg)
 
-![A desk split in two: the league table on the left, the plants note on the right](docs/split.jpg)
+![A desk split in two: the launch plan on the left, Monday's meeting notes on the right](docs/split.jpg)
 
 ![Cmd+Option+K finds a note in any vault](docs/search.jpg)
 
@@ -90,7 +90,7 @@ The setup also installs the `/naveta` skill in that folder. Then, in Claude Code
 | You type | Naveta |
 |---|---|
 | `/naveta` | opens in the browser pane, beside the chat |
-| `/naveta league` | opens the note that matches *league*, on its own desk |
+| `/naveta launch plan` | opens the note that matches *launch plan*, on its own desk |
 | `/naveta make Home warmer and call it Casa` | changes how that desk looks (see below) |
 | `/naveta setup` | runs the setup again |
 

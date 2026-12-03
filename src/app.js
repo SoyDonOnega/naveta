@@ -763,13 +763,15 @@ class Desk {
           const cell = r.cells[j]
           if (!cell) continue
           const cs = getComputedStyle(cell)
-          ctx.font = cs.font
+          // cs.font can be empty (a font-variant the shorthand cannot express): build it.
+          ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
           const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2
           for (const line of cell.innerText.split('\n')) natural = Math.max(natural, ctx.measureText(line).width + pad)
           for (const w of cell.innerText.split(/\s+/)) word = Math.max(word, ctx.measureText(w).width + pad)
         }
-        want.push(Math.min(natural, Math.max(Math.min(word, 220), 64), avail / 3))
-        words.push(Math.min(word, 160))
+        // A column never gets narrower than its longest word (a long link may wrap).
+        words.push(Math.min(Math.ceil(word) + 4, 220))
+        want.push(Math.min(natural, avail * 0.6))
       }
       // Too narrow even for one word per column (a split side, a phone): stack
       // the table, one card per row, each value under its column's name.
@@ -785,10 +787,14 @@ class Desk {
         })
         return
       }
-      const total = want.reduce((a, b) => a + b, 0)
-      const scale = total > avail * 0.85 ? (avail * 0.85) / total : 1
-      want.forEach((w, j) => {
-        const px = Math.floor(w * scale)
+      // Each column starts at its longest word; the room left goes to the columns
+      // with longer text, in proportion to how much more they would like.
+      const extra = avail - words.reduce((a, b) => a + b, 0)
+      const more = want.map((w, j) => Math.max(0, w - words[j]))
+      const asked = more.reduce((a, b) => a + b, 0)
+      const share = asked > extra ? extra / asked : 1
+      words.forEach((w, j) => {
+        const px = Math.floor(w + more[j] * share)
         rules.push(`${scope} > :nth-child(${i + 1}) tr > :nth-child(${j + 1}) { min-width: ${px}px !important; }`)
       })
     })
