@@ -64,7 +64,7 @@ Pages are in `.desk[data-vault="<name>"]`; the editable text is `.ProseMirror`; 
 
 ## Reference looks
 
-`docs/looks/` holds four finished looks, each a config entry plus the CSS for one desk: `retro.css` (an early desktop computer), `anime.css`, `minimal.css` and `from-your-notes.css`. Read the closest one before writing a new look, and keep its scale: a config entry and around ten rules.
+`docs/looks/` holds three finished looks, each a config entry plus the CSS for one desk: `retro.css` (an early desktop computer), `anime.css` and `from-your-notes.css`. Read the closest one before writing a new look, and keep its scale: a config entry and around ten rules.
 
 ## A look from the notes
 

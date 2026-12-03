@@ -125,7 +125,7 @@ There is no settings screen. You change Naveta by asking Claude, in plain words:
 
 Claude follows [CUSTOMIZE.md](CUSTOMIZE.md): it knows what each desk can change (name, colours, font, size, spacing, the top bar, order of the vaults, trash folder), where your own additions go, and the taste rules that keep effects useful instead of noisy. Your choices live in `naveta.config.json` and `custom/`, which git does not track, so updating Naveta never overwrites them.
 
-## Four looks, made by asking
+## Three looks, made by asking
 
 Each desk of the demo below was styled by one request. What Claude wrote is in [`docs/looks/`](docs/looks/): an entry for `naveta.config.json` and a few lines of `custom/custom.css`, so you can copy a look as it is.
 
@@ -136,10 +136,6 @@ Each desk of the demo below was styled by one request. What Claude wrote is in [
 **"Give Ideas an anime feel, but tasteful: a night sky with screentone, a sakura accent, and the top bar as a speech bubble."** ([anime.css](docs/looks/anime.css))
 
 ![Ideas in anime style: dotted night background, pink highlighted title, speech-bubble top bar](docs/look-anime.jpg)
-
-**"Make Code minimal: paper white, ink, nothing else. Even the code."** ([minimal.css](docs/looks/minimal.css))
-
-![Code in a minimal style: off-white page, black text, plain code block, no frame on the top bar](docs/look-minimal.jpg)
 
 **"Look at what is in Home and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
 
