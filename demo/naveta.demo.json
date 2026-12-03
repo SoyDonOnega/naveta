@@ -1,0 +1,10 @@
+{
+  "root": ".",
+  "port": 4399,
+  "vaults": [
+    { "name": "Work", "preset": "sans" },
+    { "name": "Ideas", "preset": "serif" },
+    { "name": "Code", "preset": "mono" },
+    { "name": "Home", "preset": "rounded" }
+  ]
+}

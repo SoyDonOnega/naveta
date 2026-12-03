@@ -1,0 +1,9 @@
+{
+  "root": "/Users/you/Notes",
+  "port": 4321,
+  "vaults": [
+    "Work",
+    { "name": "Journal", "preset": "rounded", "tone": "#E0A75E" },
+    { "name": "Code", "preset": "mono" }
+  ]
+}

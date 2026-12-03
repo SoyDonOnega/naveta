@@ -1,0 +1,190 @@
+/* naveta — four dark desks, one tone each (a deliberate
+   choice). The tone is used only
+   in details: active item, links, rules, selection, caret, and the visor. */
+
+:root {
+  --sans: Inter, 'Helvetica Neue', Arial, sans-serif;
+  --serif: 'New York', 'Iowan Old Style', Georgia, ui-serif, serif;
+  --mono: 'JetBrains Mono', 'IBM Plex Mono', Menlo, monospace;
+  --rounded: ui-rounded, 'SF Pro Rounded', 'Nunito', var(--sans);
+  --side-w: 280px;
+}
+
+/* Each desk's colours and fonts are set as CSS variables by the app (theme
+   presets in src/app.js, overridable per vault in naveta.config.json). */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overscroll-behavior-x: none; background: #0A0A0A; }
+body { overflow: hidden; font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); }
+::selection { background: color-mix(in srgb, var(--tone) 35%, transparent); }
+
+
+
+/* sidebar: hidden by default, shown at the left edge, pinned with Cmd+\ */
+.edge { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; z-index: 9; }
+.side {
+  position: absolute; left: 0; top: 0; bottom: 0; width: var(--side-w); z-index: 10;
+  background: var(--side); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; min-height: 0;
+  transform: translateX(-100%); transition: transform .2s ease;
+  box-shadow: 8px 0 24px rgba(0,0,0,.35);
+}
+.desk.side-open .side, body.pinned .side { transform: none; }
+body.pinned .side { box-shadow: none; }
+body.pinned .main { margin-left: var(--side-w); }
+.search { margin: 14px 12px 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--ink); font: inherit; outline: none; }
+.search:focus { border-color: var(--tone); }
+.tree { overflow-y: auto; padding: 0 8px 32px; flex: 1; }
+.tree details > summary { list-style: none; cursor: pointer; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius); }
+.tree details > summary::-webkit-details-marker { display: none; }
+.tree details > summary::before { content: '›'; display: inline-block; width: 14px; color: var(--sub); transition: transform .1s; }
+.tree details[open] > summary::before { transform: rotate(90deg); }
+.tree details > div { padding-left: 12px; }
+.tree a { display: block; padding: 3px 8px 3px 22px; color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius); }
+.tree summary:hover, .tree a:hover { background: rgba(255,255,255,.05); }
+.tree a.on { color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); }
+
+/* page */
+.main { height: 100%; overflow-y: auto; min-width: 0; transition: margin-left .2s ease; }
+.banner { margin: 12px auto 0; max-width: 848px; padding: 10px 14px; border: 1px solid var(--tone); border-radius: var(--radius); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.banner[hidden] { display: none; }
+.banner button { border: 1px solid var(--line); padding: 3px 10px; border-radius: var(--radius); }
+.banner button:hover { border-color: var(--tone); color: var(--tone); }
+.empty { padding: 120px 56px; color: var(--sub); text-align: center; }
+.status { position: absolute; right: 16px; bottom: 12px; }
+
+/* Milkdown, per desk */
+.desk .milkdown {
+  --crepe-color-background: transparent;
+  --crepe-color-on-background: var(--ink);
+  --crepe-color-surface: var(--side);
+  --crepe-color-surface-low: var(--side);
+  --crepe-color-on-surface: var(--ink);
+  --crepe-color-on-surface-variant: var(--sub);
+  --crepe-color-outline: var(--line);
+  --crepe-color-primary: var(--tone);
+  --crepe-color-secondary: var(--line);
+  --crepe-color-on-secondary: var(--ink);
+  --crepe-color-inverse: var(--ink);
+  --crepe-color-on-inverse: var(--bg);
+  --crepe-color-inline-code: var(--tone);
+  --crepe-color-error: var(--tone);
+  --crepe-color-hover: rgba(255,255,255,.05);
+  --crepe-color-selected: color-mix(in srgb, var(--tone) 22%, transparent);
+  --crepe-color-inline-area: rgba(255,255,255,.06);
+  --crepe-font-title: var(--title);
+  --crepe-font-default: var(--body);
+  --crepe-font-code: var(--mono);
+  --crepe-shadow-1: 0 0 0 1px var(--line);
+  --crepe-shadow-2: 0 0 0 1px var(--line);
+  background: transparent;
+}
+.desk .milkdown .ProseMirror { padding: 48px 56px 160px !important; max-width: 960px; margin: 0 auto; font-size: var(--size); line-height: var(--leading); }
+.desk .milkdown a { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--tone) 55%, transparent); text-underline-offset: 3px; cursor: pointer; }
+.desk .milkdown a:hover { color: var(--tone); text-decoration-color: var(--tone); }
+.desk .milkdown hr { border-color: var(--line); }
+.desk .milkdown blockquote { border-left: 2px solid var(--tone) !important; }
+.desk .milkdown pre, .desk .milkdown .milkdown-code-block { border-radius: var(--radius); }
+
+/* character per desk */
+.desk[data-style="serif"] .milkdown h1, .desk[data-style="serif"] .milkdown h2 { font-weight: 400; letter-spacing: -.01em; }
+.desk[data-style="serif"] .milkdown h2 { font-variant: small-caps; letter-spacing: .04em; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.desk[data-style="serif"] .milkdown .ProseMirror { max-width: 760px; }
+.desk[data-style="mono"] .milkdown h1::before { content: '# '; color: var(--tone); }
+.desk[data-style="mono"] .milkdown h2::before { content: '## '; color: var(--tone); }
+.desk[data-style="mono"] .milkdown h3::before { content: '### '; color: var(--tone); }
+.desk[data-style="mono"] .milkdown h1, .desk[data-style="mono"] .milkdown h2 { font-weight: 500; }
+.desk[data-style="rounded"] .milkdown h1, .desk[data-style="rounded"] .milkdown h2 { font-weight: 600; letter-spacing: -.01em; }
+.desk[data-style="rounded"] .milkdown .ProseMirror > * + * { margin-top: .9em; }
+.desk[data-style="sans"] .milkdown h1 { font-weight: 600; letter-spacing: -.03em; }
+.desk[data-style="sans"] .milkdown h2, .desk[data-style="sans"] .milkdown h3 { text-transform: uppercase; letter-spacing: .12em; font-size: 13px; font-weight: 600; color: var(--tone); border-top: 1px solid var(--line); padding-top: 12px; }
+
+.desk[data-style="sans"] .milkdown th { color: var(--tone); }
+
+@media (max-width: 1000px) {
+  :root { --side-w: 240px; }
+  .banner { margin: 10px 24px 0; }
+  .desk .milkdown .ProseMirror { padding: 40px 24px 140px !important; }
+}
+
+
+/* desks in a circle: all stacked, only the current one (and the one leaving) shows */
+#track { position: fixed; inset: 0; overflow: hidden; }
+.desk { position: absolute; inset: 0; overflow: hidden; visibility: hidden; transform: translateX(100%);
+  transition: transform .28s cubic-bezier(.2,.7,.2,1); background: var(--texture), var(--bg); color: var(--ink); caret-color: var(--tone); }
+.desk.current, .desk.leaving { visibility: visible; }
+
+/* the path bar: VAULT / folder / note, centred at the top, above the page */
+#visor { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; justify-content: center; gap: 8px;
+  max-width: calc(100vw - 140px); padding: 6px 12px; white-space: nowrap; font: 13px/18px Inter, 'Helvetica Neue', Arial, sans-serif; color: #8A8A8A;
+  background: rgba(16,16,16,.78); border: 1px solid #2A2A2A; border-radius: 8px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0,0,0,.35); transition: left .2s ease, border-radius .3s; }
+body.pinned #visor, body.side-shown #visor { left: calc(50% + var(--side-w) / 2); }
+#visor[data-shape="square"] { border-radius: 2px; }
+#visor[data-shape="rounded"] { border-radius: 8px; }
+#visor[data-shape="pill"] { border-radius: 999px; padding: 6px 16px; }
+#visor[data-shape="ticket"] { border-radius: 4px; -webkit-mask: radial-gradient(circle 6px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; padding: 6px 18px; }
+#visor .vw { display: inline-grid; justify-items: center; align-items: center; height: 18px; overflow: hidden; flex: none; cursor: pointer; }
+/* all names share one grid cell, so the box always fits the name; the negative
+   margin cancels the letter-spacing after the last letter, which keeps it centred */
+#visor .v { grid-area: 1 / 1; color: var(--t); font: 600 11px/18px var(--vf); letter-spacing: .1em; margin-right: -.1em; text-transform: uppercase; white-space: nowrap;
+  transition: transform .35s cubic-bezier(.3,1.2,.5,1), opacity .3s, color .3s; }
+#visor .f { cursor: pointer; color: #8A8A8A; }
+#visor .f:hover { color: #EDEDED; }
+#visor .n { color: #CFCFCF; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#visor [hidden] { display: none; }
+#visor button { padding: 0; margin: 0; border: 0; background: none; font: inherit; line-height: 18px; }
+
+/* room for the visor above the page */
+.desk .milkdown .ProseMirror { padding-top: 84px !important; }
+
+.modal .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.modal button { border: 1px solid #3A3A3A; border-radius: 6px; padding: 5px 12px; color: #EDEDED; }
+.modal button.ok { background: #EDEDED; color: #0A0A0A; border-color: #EDEDED; }
+
+/* sidebar actions, page tools */
+.side-actions { display: flex; gap: 6px; padding: 0 12px 8px; }
+.side-actions button { flex: 1; border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 0; color: var(--sub); font-size: 12px; }
+.side-actions button:hover { color: var(--tone); border-color: var(--tone); }
+
+/* menu, modal, toast */
+.ctx { position: fixed; z-index: 50; min-width: 180px; background: #161616; border: 1px solid #2E2E2E; border-radius: 8px; padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font: 13px/1.4 Inter, sans-serif; }
+.ctx button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; color: #EDEDED; }
+.ctx button:hover { background: #262626; }
+.ctx hr { border: 0; border-top: 1px solid #2A2A2A; margin: 4px 0; }
+.modal-back { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: grid; place-items: start center; padding-top: 18vh; }
+.modal { width: min(420px, 90vw); background: #141414; color: #EDEDED; border: 1px solid #2E2E2E; border-radius: 10px; padding: 16px; display: grid; gap: 10px; font: 14px/1.4 Inter, sans-serif; box-shadow: 0 16px 50px rgba(0,0,0,.6); }
+.modal .label { color: #9A9A9A; }
+.modal input { background: #0E0E0E; color: #EDEDED; border: 1px solid #3A3A3A; border-radius: 6px; padding: 8px 10px; font: inherit; outline: none; }
+.modal input:focus { border-color: #EDEDED; }
+.modal .hint { color: #7A7A7A; font-size: 12px; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 70; background: #EDEDED; color: #0A0A0A; padding: 8px 14px; border-radius: 8px; font: 13px Inter, sans-serif; }
+
+
+/* quick search (Cmd+K) */
+.modal.switcher { width: min(520px, 92vw); }
+.switcher .results { display: grid; gap: 2px; max-height: 50vh; overflow-y: auto; }
+.switcher .hit { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 7px 10px; border-radius: 6px; color: #EDEDED; border: 0 !important; }
+.switcher .hit.on, .switcher .hit:hover { background: #262626; }
+.switcher .hit .v { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+
+/* one direction only: the page scrolls down, nothing scrolls sideways.
+   Tables fit the page width and wrap their cells; code wraps its lines. */
+.main { overflow-x: hidden; }
+.desk .milkdown .ProseMirror { overflow-wrap: anywhere; }
+.desk .milkdown .milkdown-table-block, .desk .milkdown .tableWrapper { overflow-x: visible !important; max-width: 100%; }
+.desk .milkdown table:not(.drag-preview table) { table-layout: fixed !important; width: 100% !important; min-width: 0 !important; }
+.desk .milkdown table td, .desk .milkdown table th { min-width: 0 !important; max-width: none !important; border-color: var(--line) !important; overflow-wrap: anywhere; word-break: normal; }
+.desk .milkdown .cm-scroller { overflow-x: hidden !important; }
+.desk .milkdown .cm-content, .desk .milkdown .cm-line { white-space: pre-wrap !important; word-break: break-word; overflow-wrap: anywhere; }
+.desk .milkdown pre, .desk .milkdown code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.desk .milkdown img { max-width: 100%; height: auto; }
+
+/* motion only where it explains something, and never for people who ask for less */
+.side-actions button:active, .modal button:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  .desk, #visor .v, #visor { transition: none !important; }
+  .side { transition: none !important; }
+}

@@ -1,0 +1,1040 @@
+import { Crepe } from '@milkdown/crepe'
+import { remarkStringifyOptionsCtx } from '@milkdown/kit/core'
+import '@milkdown/crepe/theme/common/style.css'
+import '@milkdown/crepe/theme/frame.css'
+
+const $ = id => document.getElementById(id)
+const state = { path: null, crepe: null, saved: '', mtimeMs: 0, front: '', timer: null, byName: new Map() }
+
+// --- Obsidian syntax <-> plain Markdown ------------------------------------
+
+const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
+
+// [[Target#h|Alias]] -> [Alias](/__wiki/<encoded inner>); ![[X]] -> [X](/__embed/<encoded>)
+function toEditor(md) {
+  return md
+    .replace(/!\[\[([^\]\n]+)\]\]/g, (_, inner) => `[${label(inner)}](/__embed/${encodeURIComponent(inner)})`)
+    .replace(/\[\[([^\]\n]+)\]\]/g, (_, inner) => `[${label(inner)}](/__wiki/${encodeURIComponent(inner)})`)
+}
+function label(inner) {
+  const [target, alias] = inner.split('|')
+  return (alias ?? target).replace(/[[\]]/g, '')
+}
+function fromEditor(md) {
+  return md
+    .replace(/\[[^\]\n]*\]\(\/__embed\/([^)\s]+)\)/g, (_, enc) => `![[${decodeURIComponent(enc)}]]`)
+    .replace(/\[[^\]\n]*\]\(\/__wiki\/([^)\s]+)\)/g, (_, enc) => `[[${decodeURIComponent(enc)}]]`)
+}
+const norm = s => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n+$/, '')
+
+// --- block-preserving save -------------------------------------------------
+// A note is split into top-level blocks (blank-line separated, fenced code kept
+// whole). The editor's re-serialisation of the untouched note (base) is aligned
+// block by block with the original; on save, every block the editor still
+// serialises the same as in base is written back as the original bytes, so
+// only the blocks José edits change on disk.
+
+function split(md) {
+  const blocks = []
+  const seps = []
+  let cur = []
+  let sep = ''
+  let fence = null
+  const lines = md.replace(/\r\n/g, '\n').split('\n')
+  // A list (or a quoted list) is one block even when the editor spaces its items
+  // with blank lines, so tight and loose versions of a list still line up.
+  const LIST = /^(\s*>)*\s*([-*+]|\d+[.)])\s/
+  const nextLine = k => lines.slice(k + 1).find(l => l.trim() !== '') ?? ''
+  for (const [k, line] of lines.entries()) {
+    const f = line.match(/^\s*(```+|~~~+)/)
+    if (fence === null && line.trim() === '') {
+      const n = nextLine(k)
+      if (cur.length > 0 && LIST.test(cur[0]) && (LIST.test(n) || /^(\s{2,}|\t|>)/.test(n))) {
+        cur.push(line)
+        continue
+      }
+      if (cur.length > 0) {
+        blocks.push(cur.join('\n'))
+        cur = []
+        sep = ''
+      }
+      sep += '\n'
+      continue
+    }
+    // A new kind of block starts here without a blank line before it (a
+    // heading, a list after a paragraph, a table, a fence, a quote): cut.
+    if (fence === null && cur.length > 0) {
+      const kind = l =>
+        /^#{1,6}\s/.test(l) ? 'h' : LIST.test(l) ? 'list' : /^\s*\|/.test(l) ? 'table'
+          : /^\s*(```|~~~)/.test(l) ? 'fence' : /^\s*>/.test(l) ? 'quote' : 'p'
+      const was = kind(cur[0])
+      const is = kind(line)
+      const cont = was === 'list' && /^(\s{2,}|\t)/.test(line)
+      if (!cont && (was === 'h' || (is !== 'p' && is !== was) || (is === 'p' && was !== 'p' && was !== 'list' && was !== 'quote'))) {
+        blocks.push(cur.join('\n'))
+        cur = []
+        sep = '\n' // single line break: written back as it was
+        seps.push('\n')
+      }
+    }
+    if (cur.length === 0 && seps.length === blocks.length) seps.push(sep === '' ? '\n\n' : `\n${sep}`)
+    cur.push(line)
+    if (f) fence = fence === null ? f[1][0] : f[1][0] === fence ? null : fence
+  }
+  if (cur.length > 0) blocks.push(cur.join('\n'))
+  return { blocks, seps }
+}
+
+// Longest common subsequence of two block lists: pairs [i, j] of equal blocks.
+function lcs(a, b) {
+  const n = a.length
+  const m = b.length
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1))
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+  const pairs = []
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (a[i] === b[j]) pairs.push([i++, j++])
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++
+    else j++
+  }
+  return pairs
+}
+
+// orig: the note body on disk; base: the editor's serialisation of it unedited;
+// now: the editor's serialisation after edits. Returns the body to write.
+function merge(orig, base, now) {
+  const o = split(orig)
+  const s = split(base).blocks
+  const nb = split(now).blocks
+  if (o.blocks.length !== s.length) return now // cannot align: whole rewrite
+  const keep = new Map(lcs(s, nb).map(([i, j]) => [j, i]))
+  let out = ''
+  let prev = -2
+  nb.forEach((block, j) => {
+    const i = keep.get(j)
+    const text = i === undefined ? block : o.blocks[i]
+    if (out !== '') out += i !== undefined && i === prev + 1 ? o.seps[i] : '\n\n'
+    out += text
+    prev = i === undefined ? -2 : i
+  })
+  return out
+}
+const aligned = (orig, base) => split(orig).blocks.length === split(base).blocks.length
+
+// --- four desks ------------------------------------------------------------
+// One desk per vault, side by side like macOS Spaces. Each desk keeps its own
+// sidebar, open note, editor and back/forward history; a two-finger
+// horizontal swipe (or the dots at the top) slides to the next desk.
+
+const desks = []
+let active = 0
+const remembered = JSON.parse(localStorage.getItem('desks') ?? '{}')
+const remember = () =>
+  localStorage.setItem(
+    'desks',
+    JSON.stringify({ active, paths: Object.fromEntries(desks.map(d => [d.vault, d.path])) }),
+  )
+
+const DESK = `
+<div class="edge"></div>
+<aside class="side">
+  <input class="search" type="search" placeholder="Search    ⌘⌥K: all vaults" autocomplete="off">
+  <div class="side-actions"><button class="new-note" title="New note: ⌘⌥N">+ Note</button><button class="new-folder" title="New folder: ⌘⌥F">+ Folder</button></div>
+  <nav class="tree"></nav>
+</aside>
+<main class="main">
+  <div class="banner" hidden></div>
+  <div class="editor"></div>
+  <div class="empty">Move the pointer to the left edge to pick a note.<br>Swipe sideways with two fingers to change vault.</div>
+  <div class="status label"></div>
+</main>`
+
+// Theme presets. Desks take them in order (1st serif, 2nd mono, ...) unless the
+// config names a preset or overrides a value for that vault:
+//   "vaults": [{ "name": "Notes", "preset": "mono", "tone": "#7CC48A" }]
+const PRESETS = {
+  serif: { bg: '#0B0C10', side: '#101218', ink: '#ECEAE4', sub: '#8A8C94', line: '#262833', tone: '#8FA6D6',
+    font: "'New York', 'Iowan Old Style', Georgia, ui-serif, serif", size: '17px', leading: '1.65', radius: '0', texture: 'none' },
+  mono: { bg: '#0A0C0A', side: '#0F120F', ink: '#E3E8E1', sub: '#7F8A7E', line: '#232A23', tone: '#7CC48A',
+    font: "'JetBrains Mono', 'IBM Plex Mono', Menlo, monospace", size: '14px', leading: '1.6', radius: '2px',
+    texture: 'radial-gradient(circle, rgba(255,255,255,.05) 1px, transparent 1.2px) 0 0 / 18px 18px' },
+  rounded: { bg: '#13110F', side: '#191613', ink: '#F1ECE4', sub: '#9A9187', line: '#2E2924', tone: '#E0A75E',
+    font: "ui-rounded, 'SF Pro Rounded', Nunito, Inter, sans-serif", size: '16px', leading: '1.75', radius: '10px', texture: 'none' },
+  sans: { bg: '#0A0A0A', side: '#0F0F0F', ink: '#FAFAF8', sub: '#8C8C8C', line: '#2A2A2A', tone: '#D06A5A',
+    font: "Inter, 'Helvetica Neue', Arial, sans-serif", size: '15px', leading: '1.55', radius: '0',
+    texture: 'linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 120px 100%' },
+}
+// The visor (the rolling sign at the top left) takes the tone as its fill by
+// default; each preset has its own sign shape.
+Object.assign(PRESETS.serif, { shape: 'ticket' })
+Object.assign(PRESETS.mono, { shape: 'square' })
+Object.assign(PRESETS.rounded, { shape: 'pill' })
+Object.assign(PRESETS.sans, { shape: 'rounded' })
+for (const t of Object.values(PRESETS)) Object.assign(t, { visor: t.tone, visorInk: t.bg })
+const ORDER = ['serif', 'mono', 'rounded', 'sans']
+function themeFor(index, settings) {
+  const preset = PRESETS[settings.preset] ? settings.preset : ORDER[index % ORDER.length]
+  return { preset, ...PRESETS[preset], ...Object.fromEntries(Object.entries(settings).filter(([k]) => k in PRESETS.serif)) }
+}
+
+class Desk {
+  constructor(index, vault, settings = {}) {
+    Object.assign(this, { index, vault: vault.name, node: vault, path: null, crepe: null, timer: null, back: [], fwd: [] })
+    const el = document.createElement('section')
+    el.className = 'desk'
+    el.dataset.vault = vault.name
+    el.innerHTML = DESK
+    this.el = el
+    this.q = sel => el.querySelector(sel)
+    this.obsidian = !!settings.obsidian
+    this.applyTheme(settings)
+    this.q('.new-note').onclick = () => this.newItem('note')
+    this.q('.new-folder').onclick = () => this.newItem('folder')
+    this.q('.side').addEventListener('contextmenu', ev => this.contextMenu(ev))
+    this.q('.search').addEventListener('input', () => this.search())
+    this.q('.editor').addEventListener('click', ev => this.click(ev))
+    // Sidebar: opens when the pointer reaches the left edge, closes when it leaves.
+    const openSide = () => (el.classList.add('side-open'), document.body.classList.add('side-shown'))
+    const closeSide = () => (el.classList.remove('side-open'), document.body.classList.remove('side-shown'))
+    this.q('.edge').addEventListener('mouseenter', openSide)
+    this.q('.side').addEventListener('mouseleave', ev => {
+      if (!this.q('.search').matches(':focus') || ev.relatedTarget) closeSide()
+    })
+    this.drawTree()
+  }
+
+  // --- look
+  applyTheme(settings) {
+    const { name, obsidian, ...own } = settings
+    this.settings = own
+    this.theme = themeFor(this.index, own)
+    this.label = own.label || this.vault
+    const el = this.el
+    el.dataset.style = this.theme.preset
+    for (const k of ['bg', 'side', 'ink', 'sub', 'line', 'tone', 'size', 'leading', 'radius', 'texture']) {
+      el.style.setProperty(`--${k}`, this.theme[k])
+    }
+    el.style.setProperty('--body', this.theme.font)
+    el.style.setProperty('--title', this.theme.font)
+    styleVisor(this)
+  }
+
+  // --- files: create, rename, trash (the server only moves, never deletes)
+  folderOfCurrent() {
+    return this.path ? this.path.split('/').slice(0, -1).join('/') : this.vault
+  }
+  async newItem(kind, parent = this.folderOfCurrent()) {
+    const name = await ask(kind === 'note' ? 'New note' : 'New folder', '', `in ${parent}`)
+    if (!name) return
+    try {
+      const { path } = await api('/api/create', { parent, name, kind })
+      await refreshTree()
+      if (kind === 'note') {
+        await this.go(path)
+        this.crepe?.editor && this.q('.ProseMirror')?.focus()
+      } else {
+        this.reveal(`${path}/x`)
+      }
+    } catch (err) {
+      toast(err.message)
+    }
+  }
+  async renameItem(path) {
+    const isNote = path.endsWith('.md')
+    const parts = path.split('/')
+    const old = parts.pop().replace(/\.md$/, '')
+    const name = await ask('Rename', old)
+    if (!name || name === old) return
+    const to = `${parts.join('/')}/${name}${isNote ? '.md' : ''}`
+    try {
+      await this.flush()
+      await api('/api/rename', { from: path, to })
+      const moved = p => (p === path ? to : p?.startsWith(`${path}/`) ? to + p.slice(path.length) : p)
+      this.back = this.back.map(moved)
+      this.fwd = this.fwd.map(moved)
+      await refreshTree()
+      if (this.path && moved(this.path) !== this.path) await this.open(moved(this.path))
+    } catch (err) {
+      toast(err.message)
+    }
+  }
+  async trashItem(path) {
+    const name = path.split('/').pop().replace(/\.md$/, '')
+    if (!(await confirmBox(`Move “${name}” to the trash?`))) return
+    try {
+      await this.flush()
+      await api('/api/trash', { path })
+      const gone = p => p === path || p?.startsWith(`${path}/`)
+      this.back = this.back.filter(p => !gone(p))
+      this.fwd = this.fwd.filter(p => !gone(p))
+      if (gone(this.path)) await this.close()
+      await refreshTree()
+    } catch (err) {
+      toast(err.message)
+    }
+  }
+  async close() {
+    if (this.crepe) await this.crepe.destroy()
+    this.crepe = null
+    this.path = null
+    this.q('.editor').replaceChildren()
+    this.q('.empty').hidden = false
+    this.banner(null)
+    if (this.index === active) syncUrl()
+    remember()
+  }
+  contextMenu(ev) {
+    const a = ev.target.closest('.tree a')
+    const s = ev.target.closest('.tree summary')
+    if (!ev.target.closest('.tree') && !ev.target.closest('.side-actions')) return
+    ev.preventDefault()
+    const path = a?.dataset.path ?? s?.parentElement.dataset.path ?? null
+    const folder = path ? (a ? path.split('/').slice(0, -1).join('/') : path) : this.vault
+    const items = [
+      ['New note', () => this.newItem('note', folder)],
+      ['New folder', () => this.newItem('folder', folder)],
+    ]
+    if (path) {
+      items.push(null, ['Rename', () => this.renameItem(path)])
+      items.push(null, ['Move to trash', () => this.trashItem(path)])
+    }
+    menu(ev.clientX, ev.clientY, items)
+  }
+
+  // --- sidebar
+  drawTree() {
+    const nav = this.q('.tree')
+    const wasOpen = [...nav.querySelectorAll('details[open]')].map(d => d.dataset.path).sort()
+    const top = nav.scrollTop
+    nav.replaceChildren()
+    this.node.children.forEach(c => nav.append(this.build(c)))
+    for (const p of wasOpen) {
+      const d = this.q(`.tree details[data-path="${CSS.escape(p)}"]`)
+      if (d) {
+        d.fill()
+        d.open = true
+      }
+    }
+    if (this.path) this.reveal(this.path)
+    nav.scrollTop = top
+  }
+
+  // --- live sync
+  isDirty() {
+    if (this.timer !== null || this.saving) return true
+    const cur = this.current()
+    return cur !== null && cur.text !== this.saved
+  }
+  async onDiskChange(mtimeMs) {
+    if (this.saving || mtimeMs === this.mtimeMs) return
+    if (mtimeMs === null) {
+      return void this.banner('This note was moved or deleted outside this page.')
+    }
+    if (this.isDirty()) {
+      return void this.banner('This note changed on disk while you were editing it.', [
+        ['Reload from disk', () => this.open(this.path)],
+        ['Keep mine', async () => {
+          this.mtimeMs = mtimeMs
+          this.banner(null)
+          await this.save()
+        }],
+      ])
+    }
+    const main = this.q('.main')
+    const top = main.scrollTop
+    await this.open(this.path)
+    main.scrollTop = top
+  }
+  build(n) {
+    if (!n.children) {
+      const a = document.createElement('a')
+      a.href = `/?p=${encodeURIComponent(n.path)}`
+      a.textContent = n.name
+      a.dataset.path = n.path
+      a.onclick = ev => {
+        ev.preventDefault()
+        this.go(n.path)
+      }
+      return a
+    }
+    const d = document.createElement('details')
+    const s = document.createElement('summary')
+    s.textContent = n.name
+    const box = document.createElement('div')
+    d.append(s, box)
+    d.fill = () => {
+      if (box.childElementCount === 0) n.children.forEach(c => box.append(this.build(c)))
+    }
+    d.addEventListener('toggle', () => d.open && d.fill())
+    d.dataset.path = n.path
+    return d
+  }
+  reveal(path) {
+    this.el.querySelectorAll('.tree a.on').forEach(a => a.classList.remove('on'))
+    const parts = path.split('/')
+    for (let i = 2; i < parts.length; i++) {
+      const d = this.q(`.tree details[data-path="${CSS.escape(parts.slice(0, i).join('/'))}"]`)
+      if (d) {
+        d.fill()
+        d.open = true
+      }
+    }
+    const a = this.q(`.tree a[data-path="${CSS.escape(path)}"]`)
+    if (a) {
+      a.classList.add('on')
+      // Scroll only the sidebar list: scrollIntoView would also slide the desks.
+      const nav = this.q('.tree')
+      const top = a.offsetTop - nav.offsetTop
+      if (top < nav.scrollTop || top > nav.scrollTop + nav.clientHeight - 24) nav.scrollTop = top - nav.clientHeight / 3
+    }
+  }
+  search() {
+    const q = this.q('.search').value.trim().toLowerCase()
+    if (q === '') return this.drawTree()
+    const nav = this.q('.tree')
+    nav.replaceChildren()
+    for (const [name, path] of state.byName) {
+      if (!path.startsWith(`${this.vault}/`)) continue
+      if (!name.includes(q) && !path.toLowerCase().includes(q)) continue
+      const a = document.createElement('a')
+      a.textContent = path.slice(this.vault.length + 1, -3)
+      a.dataset.path = path
+      a.href = `/?p=${encodeURIComponent(path)}`
+      a.onclick = e => {
+        e.preventDefault()
+        this.go(path)
+      }
+      nav.append(a)
+      if (nav.childElementCount >= 200) break
+    }
+  }
+
+  // --- navigation
+  async go(path) {
+    const owner = desks.find(d => path.startsWith(`${d.vault}/`))
+    if (owner && owner !== this) {
+      show(owner.index, owner.index > this.index ? 1 : -1)
+      return owner.go(path)
+    }
+    if (path === this.path) return
+    await this.flush()
+    if (this.path) this.back.push(this.path)
+    this.fwd.length = 0
+    await this.open(path)
+  }
+  async step(from, to) {
+    const path = from.pop()
+    if (!path) return
+    await this.flush()
+    if (this.path) to.push(this.path)
+    await this.open(path)
+  }
+  click(ev) {
+    const a = ev.target.closest('a')
+    if (!a) return
+    const href = a.getAttribute('href') ?? ''
+    const m = href.match(/^\/__(wiki|embed)\/(.+)$/)
+    if (m) {
+      ev.preventDefault()
+      const path = resolve(decodeURIComponent(m[2]), this.path)
+      if (path) this.go(path)
+      else this.status('note not found')
+    } else if (ev.metaKey && /^https?:/.test(href)) {
+      ev.preventDefault()
+      window.open(href, '_blank')
+    }
+  }
+
+  // --- notes
+  banner(html, buttons = []) {
+    const b = this.q('.banner')
+    if (html === null) return void (b.hidden = true)
+    b.hidden = false
+    b.innerHTML = `<span>${html}</span>`
+    for (const [text, fn] of buttons) {
+      const btn = document.createElement('button')
+      btn.textContent = text
+      btn.onclick = fn
+      b.append(btn)
+    }
+  }
+  status(t) {
+    this.q('.status').textContent = t
+  }
+
+  async open(path) {
+    const r = await fetch(`/api/note?path=${encodeURIComponent(path)}`)
+    if (!r.ok) return void this.banner(`Cannot open ${path}: ${(await r.json()).error}`)
+    const { text, mtimeMs } = await r.json()
+    if (this.crepe) await this.crepe.destroy()
+    const host = this.q('.editor')
+    host.replaceChildren()
+    this.q('.empty').hidden = true
+    this.banner(null)
+    const m = text.match(FRONT)
+    const rest = m ? text.slice(m[0].length) : text
+    const lead = rest.match(/^\s*/)[0] // blank lines after the frontmatter stay as they are
+    const bodyMd = rest.slice(lead.length).replace(/\s+$/, '')
+    Object.assign(this, { path, saved: text, mtimeMs, front: (m ? m[0] : '') + lead, body: bodyMd })
+    this.reveal(path)
+    emit('open', { desk: this, path })
+    if (this.index === active) syncUrl()
+    remember()
+
+    const crepe = new Crepe({
+      root: host,
+      defaultValue: toEditor(bodyMd),
+      features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false, [Crepe.Feature.Latex]: false },
+    })
+    crepe.editor.config(ctx =>
+      ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-', rule: '-' })),
+    )
+    await crepe.create()
+    this.crepe = crepe
+    this.base = fromEditor(crepe.getMarkdown())
+    // Saving keeps every untouched block byte for byte; that needs the editor's
+    // view to line up block by block with the file, else open read-only.
+    if (!aligned(bodyMd, this.base)) {
+      crepe.setReadonly(true)
+      this.banner('Read-only: saving from here could change parts of this note you did not edit.', [
+        ['Edit anyway', () => {
+          crepe.setReadonly(false)
+          this.banner(null)
+        }],
+      ])
+    }
+    crepe.on(api => api.markdownUpdated(() => this.schedule()))
+    this.status('')
+  }
+
+  current() {
+    if (!this.crepe) return null
+    const now = fromEditor(this.crepe.getMarkdown())
+    const body = aligned(this.body, this.base) ? merge(this.body, this.base, now) : now
+    return { text: `${this.front}${body}\n`, body, now }
+  }
+  schedule() {
+    clearTimeout(this.timer)
+    this.status('editing')
+    this.timer = setTimeout(() => this.save(), 900)
+  }
+  async flush() {
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = null
+      await this.save()
+    }
+  }
+  async save() {
+    this.timer = null
+    const cur = this.current()
+    if (cur === null || cur.text === this.saved) return this.status('')
+    const { text, body, now } = cur
+    this.status('saving')
+    this.saving = true
+    const r = await fetch('/api/note', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: this.path, text, mtimeMs: this.mtimeMs }),
+    })
+    const j = await r.json().finally(() => (this.saving = false))
+    if (r.status === 409) {
+      this.status('not saved')
+      this.banner('This note changed on disk since you opened it. Your edits are not saved.', [
+        ['Reload from disk', () => this.open(this.path)],
+        ['Overwrite', async () => {
+          this.mtimeMs = j.mtimeMs
+          this.banner(null)
+          await this.save()
+        }],
+      ])
+      return
+    }
+    if (!r.ok) return void this.banner(`Save failed: ${j.error}`)
+    Object.assign(this, { saved: text, mtimeMs: j.mtimeMs, body, base: now })
+    this.status('saved')
+    emit('save', { desk: this, path: this.path })
+  }
+}
+
+function resolve(inner, from) {
+  const target = inner.split('|')[0].split('#')[0].trim()
+  if (target === '') return from
+  const t = target.toLowerCase().replace(/\.md$/, '')
+  if (t.includes('/')) {
+    for (const p of state.byName.values()) if (p.toLowerCase().replace(/\.md$/, '').endsWith(t)) return p
+  }
+  return state.byName.get(t.split('/').pop()) ?? null
+}
+
+function syncUrl() {
+  const d = desks[active]
+  updatePath(0)
+  const url = d.path ? `/?p=${encodeURIComponent(d.path)}` : `/?d=${encodeURIComponent(d.vault)}`
+  history.replaceState(null, '', url)
+  document.title = d.path ? d.path.split('/').pop().slice(0, -3) : d.vault
+}
+
+// The desks form a circle: past the last comes the first. Only the desk that
+// leaves and the one that arrives move, each by one screen width.
+function show(i, dir = 0, animate = true) {
+  const n = desks.length
+  const next = ((i % n) + n) % n
+  const prev = active
+  active = next
+  if (dir === 0) dir = next === prev ? 0 : ((next - prev + n) % n) <= n / 2 ? 1 : -1
+  document.body.classList.remove('side-shown')
+  desks.forEach((d, k) => {
+    d.el.classList.remove('side-open')
+    d.el.classList.toggle('current', k === next)
+    if (k !== next && k !== prev) d.el.style.transform = ''
+  })
+  const inEl = desks[next].el
+  const outEl = desks[prev].el
+  if (animate && dir !== 0 && prev !== next) {
+    inEl.style.transition = 'none'
+    inEl.style.transform = `translateX(${dir * 100}%)`
+    void inEl.offsetWidth
+    inEl.style.transition = ''
+    inEl.style.transform = 'translateX(0)'
+    outEl.style.transform = `translateX(${-dir * 100}%)`
+    outEl.classList.add('leaving')
+    setTimeout(() => {
+      outEl.classList.remove('leaving')
+      if (desks[active].el !== outEl) outEl.style.transform = ''
+    }, 300)
+  } else {
+    inEl.style.transform = 'translateX(0)'
+  }
+  rollVisor(desks[next], animate ? dir : 0)
+  syncUrl()
+  remember()
+  emit('desk', { desk: desks[next], index: next })
+}
+
+// --- the path bar: centred at the top, always above the page. It reads
+// VAULT / folder / note. The vault part slides in from the side you moved to;
+// click the vault or the folder to show the sidebar. The look of each desk is
+// set in naveta.config.json: ask Claude to change it (see CUSTOMIZE.md).
+function buildVisor() {
+  const v = $('visor')
+  v.innerHTML = '<button class="vw" title="Show the sidebar"></button><span class="sep s1">/</span><button class="f" title="Show the sidebar"></button><span class="sep s2">/</span><span class="n"></span>'
+  v.querySelector('.vw').onclick = () => (desks[active].el.classList.add('side-open'), document.body.classList.add('side-shown'))
+  v.querySelector('.f').onclick = () => (desks[active].el.classList.add('side-open'), document.body.classList.add('side-shown'))
+  updatePath(0)
+}
+function styleVisor(d) {
+  if (desks[active] === d && $('visor').firstChild) updatePath(0, true)
+}
+function updatePath(dir, relabel = false) {
+  const d = desks[active]
+  const v = $('visor')
+  if (!d || !v.firstChild) return
+  v.style.setProperty('--t', d.theme.visor)
+  v.style.setProperty('--vf', d.theme.font)
+  v.dataset.shape = d.theme.shape
+  const vw = v.querySelector('.vw')
+  const old = vw.querySelector('.v:last-child')
+  if (dir || !old || old.textContent !== d.label || relabel) {
+    const nu = document.createElement('span')
+    nu.className = 'v'
+    nu.textContent = d.label
+    vw.append(nu)
+    if (dir && old) {
+      nu.style.transition = 'none'
+      nu.style.transform = `translateX(${dir * 100}%)`
+      nu.style.opacity = '0'
+      void nu.offsetWidth
+      nu.style.transition = ''
+      nu.style.transform = 'none'
+      nu.style.opacity = '1'
+      old.style.transform = `translateX(${-dir * 100}%)`
+      old.style.opacity = '0'
+      setTimeout(() => old.remove(), 360)
+    } else if (old) {
+      old.remove()
+    }
+  }
+  const parts = d.path ? d.path.slice(0, -3).split('/') : [d.vault]
+  const folder = parts.length > 2 ? parts[parts.length - 2] : ''
+  const note = d.path ? parts[parts.length - 1] : ''
+  v.querySelector('.f').textContent = folder
+  v.querySelector('.n').textContent = note
+  v.querySelector('.f').hidden = !folder
+  v.querySelector('.n').hidden = !note
+  v.querySelector('.s1').hidden = !folder && !note
+  v.querySelector('.s2').hidden = !folder || !note
+}
+function rollVisor(_d, dir) {
+  updatePath(dir)
+}
+
+// Two-finger horizontal swipe anywhere switches desk, unless the pointer is over
+// something that itself scrolls sideways (a wide table or code block).
+function scrollsSideways(el, dx) {
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 1) {
+      const ov = getComputedStyle(n).overflowX
+      if (ov === 'auto' || ov === 'scroll') {
+        if (dx > 0 && n.scrollLeft + n.clientWidth < n.scrollWidth - 1) return true
+        if (dx < 0 && n.scrollLeft > 0) return true
+      }
+    }
+  }
+  return false
+}
+{
+  // One gesture moves one desk, and a light swipe is enough. After a move the
+  // trackpad's momentum (sideways events that keep shrinking) is swallowed; the
+  // lock lifts as soon as those events pause, change direction, or grow again,
+  // which is a new swipe starting. Vertical scrolling never touches the lock.
+  const THRESHOLD = 30
+  let acc = 0
+  let locked = false
+  let last = 0
+  let lockedDir = 0
+  let quiet = null
+  const unlock = () => {
+    locked = false
+    acc = 0
+  }
+  window.addEventListener(
+    'wheel',
+    ev => {
+      // Pinch on a trackpad arrives as a wheel event with Ctrl held: no zoom.
+      if (ev.ctrlKey) return void ev.preventDefault()
+      if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY)) return
+      const mag = Math.abs(ev.deltaX)
+      const dir = Math.sign(ev.deltaX)
+      // A new swipe: the other way, or rising again after the momentum has
+      // almost died out (a swipe that is still speeding up is the same swipe).
+      if (locked && (dir !== lockedDir || (last < 4 && mag >= 4 && mag > last * 1.5))) unlock()
+      last = mag
+      if (locked) {
+        ev.preventDefault()
+        clearTimeout(quiet)
+        quiet = setTimeout(unlock, 90)
+        return
+      }
+      if (scrollsSideways(ev.target, ev.deltaX)) return
+      ev.preventDefault() // also keeps the browser from going back/forward
+      clearTimeout(quiet)
+      quiet = setTimeout(() => (acc = 0), 150) // a pause starts a fresh swipe
+      if (Math.sign(acc) !== dir) acc = 0
+      acc += ev.deltaX
+      if (Math.abs(acc) > THRESHOLD) {
+        show(active + dir, dir) // a circle: from the first, back goes to the last
+        acc = 0
+        locked = true
+        lockedDir = dir
+        clearTimeout(quiet)
+        quiet = setTimeout(unlock, 90)
+      }
+    },
+    { passive: false },
+  )
+}
+
+// No zoom: keyboard shortcuts and Safari-style gestures are ignored too.
+window.addEventListener('keydown', ev => {
+  if ((ev.metaKey || ev.ctrlKey) && ['+', '=', '-', '_', '0'].includes(ev.key)) ev.preventDefault()
+})
+for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, ev => ev.preventDefault())
+// Nothing but show() may move the desks: undo any sideways scroll (focus, find).
+document.addEventListener(
+  'scroll',
+  () => {
+    if (document.scrollingElement.scrollLeft !== 0) document.scrollingElement.scrollLeft = 0
+    if (document.body.scrollLeft !== 0) document.body.scrollLeft = 0
+  },
+  true,
+)
+
+// Quick search over every note of every desk (Cmd+Option+K): type, arrows, Enter.
+function openSwitcher() {
+  if (document.querySelector('.switcher')) return
+  const o = overlay(`<input type="text" placeholder="Find a note in any vault"><div class="results"></div>
+    <div class="hint">↑↓ to choose · Enter to open · Esc to close</div>`)
+  o.querySelector('.modal').classList.add('switcher')
+  const input = o.querySelector('input')
+  const list = o.querySelector('.results')
+  let hits = []
+  let sel = 0
+  const close = () => o.remove()
+  const draw = () => {
+    const q = input.value.trim().toLowerCase()
+    const all = [...state.byName.entries()]
+    const score = ([name, path]) =>
+      q === '' ? (path.startsWith(`${desks[active].vault}/`) ? 0 : 1)
+        : name.startsWith(q) ? 0 : name.includes(q) ? 1 : path.toLowerCase().includes(q) ? 2 : 9
+    hits = all.map(e => [score(e), e]).filter(([sc]) => sc < 9).sort((a, b) => a[0] - b[0] || a[1][0].localeCompare(b[1][0])).slice(0, 12).map(x => x[1])
+    sel = Math.min(sel, Math.max(0, hits.length - 1))
+    list.replaceChildren(...hits.map(([, path], k) => {
+      const row = document.createElement('button')
+      row.className = k === sel ? 'hit on' : 'hit'
+      const vault = path.split('/')[0]
+      const desk = desks.find(x => x.vault === vault)
+      row.innerHTML = '<span class="n"></span><span class="v"></span>'
+      row.querySelector('.n').textContent = path.split('/').pop().slice(0, -3)
+      row.querySelector('.v').textContent = desk?.label ?? vault
+      row.querySelector('.v').style.color = desk?.theme.tone ?? ''
+      row.onclick = () => pick(k)
+      return row
+    }))
+  }
+  const pick = k => {
+    const path = hits[k]?.[1]
+    if (!path) return
+    close()
+    desks[active].go(path) // moves to the note's own desk when it lives elsewhere
+  }
+  input.oninput = () => ((sel = 0), draw())
+  input.onkeydown = ev => {
+    if (ev.key === 'ArrowDown') ((sel = Math.min(sel + 1, hits.length - 1)), draw(), ev.preventDefault())
+    if (ev.key === 'ArrowUp') ((sel = Math.max(sel - 1, 0)), draw(), ev.preventDefault())
+    if (ev.key === 'Enter') pick(sel)
+    if (ev.key === 'Escape') close()
+  }
+  o.onclick = ev => ev.target === o && close()
+  draw()
+  input.focus()
+}
+
+// Shortcuts. Claude's own menus already use Cmd+K (command palette) and Cmd+\
+// (close pane), so ours live under Cmd+Option, which Claude leaves free:
+// Cmd+1..9 go to a desk, Cmd+Option+K find a note, Cmd+Option+N new note,
+// Cmd+Option+F new folder, Cmd+Option+S pin the sidebar.
+// (in the folder of the note you are on).
+window.addEventListener('keydown', ev => {
+  if (!(ev.metaKey || ev.ctrlKey)) return
+  if (!ev.altKey && /^[1-9]$/.test(ev.key) && Number(ev.key) <= desks.length) {
+    ev.preventDefault()
+    show(Number(ev.key) - 1, 0, false) // keyboard: instant, it is used many times a day
+  } else if (ev.altKey && ev.code === 'KeyK') {
+    ev.preventDefault()
+    openSwitcher()
+  } else if (ev.altKey && ev.code === 'KeyN') {
+    ev.preventDefault()
+    desks[active].newItem('note')
+  } else if (ev.altKey && ev.code === 'KeyF') {
+    ev.preventDefault()
+    desks[active].newItem('folder')
+  }
+})
+
+// Cmd+Option+S pins the sidebar open on every desk, or unpins it.
+if (localStorage.getItem('pinned') === '1') document.body.classList.add('pinned')
+window.addEventListener('keydown', ev => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.altKey && ev.code === 'KeyS') {
+    ev.preventDefault()
+    const on = document.body.classList.toggle('pinned')
+    localStorage.setItem('pinned', on ? '1' : '0')
+  }
+})
+window.addEventListener('beforeunload', () => desks.forEach(d => void d.flush()))
+
+// Diagnostic: which notes survive a round trip through the editor unchanged.
+window.navetaCheck = async () => {
+  const out = { ok: 0, changed: [] }
+  const host = document.createElement('div')
+  host.style.display = 'none'
+  document.body.append(host)
+  for (const path of state.byName.values()) {
+    const { text } = await (await fetch(`/api/note?path=${encodeURIComponent(path)}`)).json()
+    const m = text.match(FRONT)
+    const rest = m ? text.slice(m[0].length) : text
+    const bodyMd = rest.slice(rest.match(/^\s*/)[0].length).replace(/\s+$/, '')
+    const c = new Crepe({ root: host, defaultValue: toEditor(bodyMd) })
+    c.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-', rule: '-' })))
+    await c.create()
+    const base = fromEditor(c.getMarkdown())
+    await c.destroy()
+    host.replaceChildren()
+    if (aligned(bodyMd, base) && merge(bodyMd, base, base) === bodyMd) out.ok++
+    else out.changed.push(path)
+  }
+  return out
+}
+
+
+// --- small UI helpers --------------------------------------------------------
+
+async function api(url, payload) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+  const j = await r.json()
+  if (!r.ok) throw new Error(j.error ?? 'failed')
+  return j
+}
+
+function toast(text) {
+  const t = document.createElement('div')
+  t.className = 'toast'
+  t.textContent = text
+  document.body.append(t)
+  setTimeout(() => t.remove(), 3200)
+}
+
+function overlay(html) {
+  const o = document.createElement('div')
+  o.className = 'modal-back'
+  o.innerHTML = `<div class="modal">${html}</div>`
+  document.body.append(o)
+  return o
+}
+
+// A one-line text prompt; resolves with the text, or null when cancelled.
+function ask(title, value = '', hint = '') {
+  return new Promise(done => {
+    const o = overlay(`<div class="label">${title}</div><input type="text"><div class="hint"></div>
+      <div class="row"><button class="cancel">Cancel</button><button class="ok">OK</button></div>`)
+    const input = o.querySelector('input')
+    o.querySelector('.hint').textContent = hint
+    input.value = value
+    const end = v => {
+      o.remove()
+      done(v)
+    }
+    o.querySelector('.ok').onclick = () => end(input.value.trim() || null)
+    o.querySelector('.cancel').onclick = () => end(null)
+    o.onclick = ev => ev.target === o && end(null)
+    input.onkeydown = ev => {
+      if (ev.key === 'Enter') end(input.value.trim() || null)
+      if (ev.key === 'Escape') end(null)
+    }
+    input.focus()
+    input.select()
+  })
+}
+
+function confirmBox(text) {
+  return new Promise(done => {
+    const o = overlay(`<div class="text"></div><div class="row"><button class="cancel">Cancel</button><button class="ok">Move to trash</button></div>`)
+    o.querySelector('.text').textContent = text
+    const end = v => {
+      o.remove()
+      done(v)
+    }
+    o.querySelector('.ok').onclick = () => end(true)
+    o.querySelector('.cancel').onclick = () => end(false)
+    o.onclick = ev => ev.target === o && end(false)
+    o.querySelector('.ok').focus()
+  })
+}
+
+// Right-click menu. items: [label, fn] or null for a divider.
+function menu(x, y, items) {
+  document.querySelectorAll('.ctx').forEach(m => m.remove())
+  const m = document.createElement('div')
+  m.className = 'ctx'
+  for (const it of items) {
+    if (it === null) {
+      m.append(Object.assign(document.createElement('hr')))
+      continue
+    }
+    const b = document.createElement('button')
+    b.textContent = it[0]
+    b.onclick = () => {
+      m.remove()
+      it[1]()
+    }
+    m.append(b)
+  }
+  document.body.append(m)
+  m.style.left = `${Math.min(x, innerWidth - m.offsetWidth - 8)}px`
+  m.style.top = `${Math.min(y, innerHeight - m.offsetHeight - 8)}px`
+  setTimeout(() => window.addEventListener('pointerdown', ev => !m.contains(ev.target) && m.remove(), { once: true }))
+}
+
+// --- extension hook: custom/custom.js gets window.naveta ------------------
+// Events: 'desk' (a desk came into view), 'open' (a note opened), 'save'.
+const listeners = {}
+function emit(event, detail) {
+  for (const fn of listeners[event] ?? []) {
+    try {
+      fn(detail)
+    } catch (err) {
+      console.error('naveta extension:', err)
+    }
+  }
+}
+window.naveta = {
+  on: (event, fn) => ((listeners[event] ??= []).push(fn), window.naveta),
+  get desks() {
+    return desks
+  },
+  get active() {
+    return desks[active]
+  },
+  show: i => show(i),
+  toast,
+}
+
+// --- start -----------------------------------------------------------------
+
+const [tree, cfg] = await Promise.all([
+  fetch('/api/tree').then(r => r.json()),
+  fetch('/api/config').then(r => r.json()),
+])
+const index = n => (n.children ? n.children.forEach(index) : state.byName.set(n.name.toLowerCase(), n.path))
+tree.forEach(index)
+tree.forEach((v, i) => {
+  const d = new Desk(i, v, cfg.vaults.find(c => c.name === v.name) ?? {})
+  desks.push(d)
+  $('track').append(d.el)
+})
+buildVisor()
+const params = new URLSearchParams(location.search)
+const startPath = params.get('p')
+const startDesk = desks.findIndex(d => d.vault === (startPath?.split('/')[0] ?? params.get('d')))
+active = startDesk !== -1 ? startDesk : Math.min(remembered.active ?? 0, desks.length - 1)
+show(active, 0, false)
+await Promise.all(
+  desks.map(d => {
+    const p = startPath?.startsWith(`${d.vault}/`) ? startPath : remembered.paths?.[d.vault]
+    return p ? d.open(p).catch(() => {}) : null
+  }),
+)
+syncUrl()
+
+// Live sync with the vaults on disk (Obsidian, Google Drive, the iPad, Claude):
+// every 1.5 s, and at once when the window comes back, check the folder tree and
+// the open notes; redraw the tree when it changed and reload a note that changed
+// on disk unless you are editing it (then a banner asks).
+let treeSig = null
+let syncing = false
+async function refreshTree() {
+  const fresh = await (await fetch('/api/tree')).json()
+  state.byName.clear()
+  fresh.forEach(index)
+  for (const d of desks) {
+    d.node = fresh.find(v => v.name === d.vault) ?? d.node
+    if (d.q('.search').value.trim() === '') d.drawTree()
+    else d.search()
+  }
+}
+async function sync() {
+  if (syncing) return
+  syncing = true
+  try {
+    const qs = desks.filter(d => d.path).map(d => `p=${encodeURIComponent(d.path)}`).join('&')
+    const { tree: sig, notes } = await (await fetch(`/api/changes?${qs}`)).json()
+    if (treeSig !== null && sig !== treeSig) await refreshTree()
+    treeSig = sig
+    for (const d of desks) if (d.path && d.path in notes) await d.onDiskChange(notes[d.path])
+  } catch {
+    // server briefly unavailable: try again on the next tick
+  } finally {
+    syncing = false
+  }
+}
+setInterval(sync, 1500)
+window.addEventListener('focus', sync)
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync())
+sync()
+
+// Your own additions, if any (custom/custom.js); missing is fine.
+import('/custom/custom.js').catch(() => {})
