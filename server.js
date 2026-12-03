@@ -29,24 +29,24 @@ if (!ROOT) {
   process.exit(1)
 }
 
-// The desks: the vaults listed in the config, in that order; else every
-// subfolder of ROOT that is an Obsidian vault (has .obsidian/); else every
-// subfolder. Any folder of Markdown files works: Obsidian is optional. A single
-// folder is configured as its parent plus its name.
+// The desks: the subfolders of ROOT that are Obsidian vaults (have .obsidian/),
+// or every subfolder if none is. Vaults listed in the config come first, in
+// that order and with their looks; a vault added to the folder later becomes a
+// new desk at the end, without a restart. Any folder of Markdown files works:
+// Obsidian is optional.
 async function vaultNames() {
-  if (Array.isArray(config.vaults) && config.vaults.length > 0) {
-    return config.vaults.map(v => (typeof v === 'string' ? v : v.name))
-  }
-  const dirs = (await readdir(ROOT, { withFileTypes: true }))
+  const listed = (Array.isArray(config.vaults) ? config.vaults : []).map(v => (typeof v === 'string' ? v : v.name))
+  const dirs = (await readdir(ROOT, { withFileTypes: true }).catch(() => []))
     .filter(e => e.isDirectory() && !e.name.startsWith('.') && !SKIP.has(e.name))
     .map(e => e.name)
     .sort((a, b) => a.localeCompare(b))
   const vaults = []
   for (const d of dirs) if (await isObsidian(d)) vaults.push(d)
-  return vaults.length > 0 ? vaults : dirs
+  const found = vaults.length > 0 ? vaults : dirs
+  return [...listed.filter(v => dirs.includes(v)), ...found.filter(v => !listed.includes(v))]
 }
 const isObsidian = async v => !!(await stat(join(ROOT, v, '.obsidian')).catch(() => null))
-const VAULTS = await vaultNames()
+let VAULTS = await vaultNames()
 const settingsOf = name => {
   const v = (config.vaults ?? []).find(x => typeof x === 'object' && x.name === name)
   return v ?? {}
@@ -135,17 +135,37 @@ function changed(treeToo) {
     for (const res of listeners) res.write('data: changed\n\n')
   }, 100)
 }
-for (const v of VAULTS) {
+const watched = new Map()
+function watchVault(v) {
+  if (watched.has(v)) return
   try {
-    watch(join(ROOT, v), { recursive: true }, (type, file) => {
+    const w = watch(join(ROOT, v), { recursive: true }, (type, file) => {
       const parts = file ? String(file).split(sep) : []
       if (parts.some(p => p.startsWith('.') || SKIP.has(p))) return
       const md = extname(parts.at(-1) ?? '').toLowerCase() === '.md'
       changed(!file || type === 'rename' || !md)
-    }).on('error', () => {})
+    })
+    w.on('error', () => {})
+    watched.set(v, w)
   } catch {
     // No recursive watching on this system: pages fall back to asking.
   }
+}
+// The list of desks itself: read again when a folder appears, goes or gets
+// its .obsidian (watched at the top level, and on every fresh look).
+async function refreshVaults() {
+  const next = await vaultNames()
+  if (next.join('\n') === VAULTS.join('\n')) return
+  VAULTS = next
+  for (const [v, w] of watched) if (!VAULTS.includes(v)) (w.close(), watched.delete(v))
+  VAULTS.forEach(watchVault)
+  changed(true)
+}
+VAULTS.forEach(watchVault)
+try {
+  watch(ROOT, () => setTimeout(refreshVaults, 300)).on('error', () => {})
+} catch {
+  // checked again on every fresh look instead
 }
 
 // One copy of the original per note per server run, before its first write.
@@ -347,12 +367,13 @@ createServer(async (req, res) => {
     // What changed: the tree's hash, and the mtime of each open note. `fresh`
     // walks the folders again instead of trusting the watcher.
     if (url.pathname === '/api/changes') {
+      if (url.searchParams.has('fresh')) await refreshVaults()
       const { hash: h } = await cachedTree(url.searchParams.has('fresh'))
       const notes = {}
       for (const p of url.searchParams.getAll('p')) {
         notes[p] = await inside(p, { kind: kindOf(p) }).then(r => stat(r)).then(s => s.mtimeMs).catch(() => null)
       }
-      return send(res, 200, { tree: h, notes })
+      return send(res, 200, { tree: h, notes, desks: VAULTS })
     }
 
     if (url.pathname === '/api/note' && req.method === 'GET') {

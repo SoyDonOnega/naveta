@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// naveta setup: finds your vaults, writes naveta.config.json, builds
-// the editor and adds a `naveta` entry to .claude/launch.json so Claude
-// Code can start it and open it in its browser pane.
+// naveta setup: finds your vaults, writes naveta.config.json, builds the
+// editor and installs the /naveta skill in the folder you open in your
+// coding agent (Claude Code, Codex, GitHub Copilot, Cursor...). It also adds
+// a `naveta` entry to .claude/launch.json for Claude Code's browser pane.
 //
 //   npm run setup                                   asks for the paths
 //   npm run setup -- --root <folder> --project <folder> [--port 4321] [--yes]
 //
 // --root     the folder that holds your vault(s): a folder with several vaults
 //            in it, or a single vault (a folder with .obsidian/ inside)
-// --project  the folder you open in Claude Code; .claude/launch.json goes there
+// --project  the folder you open in your coding agent; the skill goes there
 //            (defaults to --root)
 import { readFile, writeFile, readdir, stat, mkdir, copyFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -34,7 +35,7 @@ const ask = async (q, def) => {
 const isVault = async dir => !!(await stat(join(dir, '.obsidian')).catch(() => null))
 
 // 1. Where the vaults are.
-let root = args.root ? expand(args.root) : expand(await ask('Folder with your notes (one or more Obsidian vaults, or plain folders of .md files)', ''))
+let root = args.root ? expand(args.root) : expand(await ask('Folder with your notes (one or more vaults, or plain folders of .md files)', ''))
 if (!root || !existsSync(root)) {
   console.error(`Not found: ${root || '(empty)'}`)
   process.exit(1)
@@ -62,7 +63,7 @@ if (await isVault(root)) {
     } else {
       vaults = dirs
     }
-    console.log('No Obsidian vault found: using plain folders of Markdown files.')
+    console.log('No vault found: using plain folders of Markdown files.')
   }
 }
 console.log(`\nVaults found (one desk each, in this order): ${vaults.join(', ')}`)
@@ -82,8 +83,8 @@ console.log(`Wrote ${configPath}`)
 console.log('Building the editor...')
 execSync('npm run build --silent', { cwd: HERE, stdio: 'inherit' })
 
-// 4. .claude/launch.json in the Claude Code project.
-const project = expand(args.project ?? (await ask('Folder you open in Claude Code (for .claude/launch.json)', join(root))))
+// 4. .claude/launch.json in the project, for Claude Code's browser pane.
+const project = expand(args.project ?? (await ask('Folder you open in your coding agent (the /naveta skill goes there)', join(root))))
 const launchPath = join(project, '.claude', 'launch.json')
 const launch = JSON.parse(await readFile(launchPath, 'utf8').catch(() => '{"version":"0.0.1","configurations":[]}'))
 launch.configurations = (launch.configurations ?? []).filter(c => c.name !== 'naveta')
@@ -97,18 +98,24 @@ await mkdir(dirname(launchPath), { recursive: true })
 await writeFile(launchPath, `${JSON.stringify(launch, null, 2)}\n`)
 console.log(`Wrote ${launchPath}`)
 
-// 5. The /naveta skill, next to the launch entry it reads.
+// 5. The /naveta skill: .agents/skills for agents that follow the Agent
+// Skills format, .claude/skills for Claude Code. install.json tells the
+// skill where Naveta is.
 const skillFrom = join(HERE, 'skills', 'naveta')
-const skillTo = join(project, '.claude', 'skills', 'naveta')
-await mkdir(skillTo, { recursive: true })
-for (const f of await readdir(skillFrom)) await copyFile(join(skillFrom, f), join(skillTo, f))
-console.log(`Installed the /naveta skill in ${skillTo}`)
+for (const base of ['.agents', '.claude']) {
+  const skillTo = join(project, base, 'skills', 'naveta')
+  await mkdir(skillTo, { recursive: true })
+  for (const f of await readdir(skillFrom)) await copyFile(join(skillFrom, f), join(skillTo, f))
+  await writeFile(join(skillTo, 'install.json'), `${JSON.stringify({ folder: HERE, port }, null, 2)}\n`)
+  console.log(`Installed the /naveta skill in ${skillTo}`)
+}
 
 rl.close()
 console.log(`
-Done. In Claude Code (desktop app), opened on ${project}, type:
-  /naveta              open it in the browser pane
-  /naveta league       open the note that matches "league"
+Done. In your coding agent, opened on ${project}, type:
+  /naveta              open it beside the chat
+  /naveta Notes        use the folder called Notes (its vaults become desks)
+  /naveta open league  open the note that matches "league"
   /naveta make Home warmer   change how a desk looks
 Or run it yourself:  npm start   then open http://127.0.0.1:${port}
 `)

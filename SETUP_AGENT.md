@@ -1,4 +1,4 @@
-# Setting up naveta (for Claude Code)
+# Setting up naveta (for any coding agent)
 
 You are setting up naveta for the person you are working with. Do the steps in order and stop to ask when a step says so. Do not change any note in their vaults.
 
@@ -9,7 +9,7 @@ You are setting up naveta for the person you are working with. Do the steps in o
 
 ## 2. Find the vaults
 
-- The folder Claude Code is open on is the likely place. List it: an Obsidian vault is a folder with `.obsidian/` inside. Plain folders of `.md` files work too, without Obsidian.
+- The folder you are open on is the likely place. List it: a vault is a folder of notes; one with `.obsidian/` inside is an Obsidian vault. Plain folders of `.md` files work too.
 - If the open folder is itself a vault or a folder of notes, use it. If it holds several vaults, use it. Otherwise ask the person where their notes are (local, iCloud, OneDrive or Google Drive: see the table in the README).
 - Show the person the vaults you found and ask in which order they want the desks (one desk per vault, swiped left to right).
 
@@ -21,24 +21,24 @@ Clone next to their other projects, not inside a vault:
 git clone https://github.com/SoyDonOnega/naveta ~/naveta
 ```
 
-Run the setup without prompts, with the vault folder, the folder Claude Code is open on, and the order they chose:
+Run the setup without prompts, with the vault folder, the folder you are open on, and the order they chose:
 
 ```bash
-cd ~/naveta && npm run setup -- --root "<vault folder>" --project "<folder Claude Code is open on>" --yes
+cd ~/naveta && npm run setup -- --root "<vault folder>" --project "<folder you are open on>" --yes
 ```
 
 If they chose an order other than alphabetical, edit `"vaults"` in `~/naveta/naveta.config.json` to that order.
 
-The setup also installs the `/naveta` skill in `<folder Claude Code is open on>/.claude/skills/naveta/`. It shows up in the slash menu after a new session.
+The setup also installs the `/naveta` skill in `<folder you are open on>/.agents/skills/naveta/` and `.claude/skills/naveta/`, each with an `install.json` that says where Naveta is. It shows up after a new session.
 
 ## 4. Check before the first edit
 
-- Start it with the preview tool, `preview_start` with name `naveta`, which the setup added to `.claude/launch.json`. Restart the session first if the name is not found.
-- In the page, run `await navetaCheck()` in the browser console (javascript tool). It reports how many notes save back byte for byte and lists the others, which will open read-only. Tell the person the numbers.
+- Start it: `node ~/naveta/server.js` in the background, then open `http://127.0.0.1:<port>` in your browser panel (in Claude Code, `preview_start` with name `naveta`, which the setup added to `.claude/launch.json`; see the skill's *Harness notes* for other agents).
+- In the page, run `await navetaCheck()` in the browser console (or ask the person to). It reports how many notes save back byte for byte and lists the others, which will open read-only. Tell the person the numbers.
 
 ## 5. Show them how it works
 
-In two or three lines, starting with `/naveta` (open it), `/naveta <note>` (open a note) and `/naveta <change>` (change the look):
+In two or three lines, starting with `/naveta` (open it), `/naveta <folder>` (use the folder that holds the vaults), `/naveta open <note>` (open a note) and `/naveta <change>` (change the look):
 
 - swipe sideways with two fingers to change vault; `Ctrl+1`…`Ctrl+9` pick a tab; `Ctrl+Z` undoes, `Ctrl+Shift+Z` redoes;
 - move the pointer to the left edge for the sidebar;

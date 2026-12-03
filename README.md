@@ -1,14 +1,14 @@
 # Naveta
 
-**Beta.** Your Obsidian vaults, open and editable right next to Claude Code.
+**Beta.** Your vaults, your structure: open and editable right next to your coding agent (Claude Code, Codex, GitHub Copilot, Cursor and others).
 
-*Naveta* is Galician for the drawer of a desk. Each Obsidian vault becomes a desk; swipe sideways with two fingers to open the next drawer, and write straight onto the formatted note, with no separate edit mode.
+*Naveta* is Galician for the drawer of a desk. Each vault becomes a desk; swipe sideways with two fingers to open the next drawer, and write straight onto the formatted note, with no separate edit mode.
 
 ![A note open in Naveta. At the top, the path bar: vault, folder and note. Below, the note: its title, a line of text, a table (Milestones), a to-do list with one item ticked (Risks), a quote and a link to another note](docs/desk.jpg)
 
 *Above: a title, a table, a to-do list, a quote and a link, all in one note and all editable where they are.*
 
-Naveta works on the vault itself, not on a copy: the same `.md` files Obsidian reads, with Obsidian's own syntax (`[[links]]`, `![[embeds]]`, callouts, frontmatter). Obsidian can stay open on the same vault while you write here, and each sees the other's changes. Vaults can live on your Mac, iCloud, OneDrive or Google Drive. A plain folder of Markdown works too. Naveta never deletes anything.
+Naveta works on your folders themselves, not on a copy: the same `.md` files and the same structure, with the usual vault syntax (`[[links]]`, `![[embeds]]`, callouts, frontmatter). Obsidian, if you use it, can stay open on the same vault while you write here, and each sees the other's changes. Vaults can live on your Mac, iCloud, OneDrive or Google Drive. A plain folder of Markdown works too. Naveta never deletes anything.
 
 ## Try it in one minute
 
@@ -30,10 +30,10 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 - **Tabs.** Each desk keeps several notes open in a strip under the top bar. `Cmd`-click a note or a link, or choose *Open in new tab*; `Cmd+Option+←/→` moves between tabs, `Cmd+Option+W` closes one. Tabs are remembered per desk.
 - **Two notes side by side.** *Open to the right* splits the desk: the second note has its own editor, saves and syncs like the first, and its links open on that side. The × in its corner closes it.
 - **Images, PDFs and pages.** They sit in the sidebar next to your notes and open in place: images as images, PDFs in the browser's viewer, HTML pages running in a sandbox that cannot reach your files.
-- **Obsidian's own syntax.** `> [!tip]` callouts show as boxes, `![[embeds]]` show the image, the note (or the part under `#heading`), the PDF or the page right below the link, and the file keeps its text exactly as Obsidian wrote it. Renaming or moving a note, file or folder updates the `[[links]]` to it in the other notes of the vault.
+- **Vault syntax.** `> [!tip]` callouts show as boxes, `![[embeds]]` show the image, the note (or the part under `#heading`), the PDF or the page right below the link, and the file keeps its text exactly as it was written. Renaming or moving a note, file or folder updates the `[[links]]` to it in the other notes of the vault.
 - **Create and organise.** Everything about notes, files and folders happens in the sidebar (see *The sidebar* below).
 - **Navigate.** `[[wiki links]]` open the linked note, on its own desk if it lives in another vault. `Cmd+Option+K` finds any note in any vault.
-- **Always live.** The server watches your folders and tells the page the moment something changes, and the page still checks its open notes every 1.5 s: a note changed in Obsidian, on your phone or by Claude reloads on its own, and new or moved notes show up in the sidebar. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
+- **Always live.** The server watches your folders and tells the page the moment something changes, and the page still checks its open notes every 1.5 s: a note changed in Obsidian, on your phone or by your agent reloads on its own, new or moved notes show up in the sidebar, and a new vault in the folder becomes a new desk. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
 - **With or without Obsidian.** On an Obsidian vault both work on the same files at the same time, and Obsidian keeps its links, graph and history. Without Obsidian everything still works on plain folders.
 - **Careful with your files.** Saving rewrites only the blocks you edited; every other block goes back byte for byte, frontmatter included. Before its first write to a note in a session, the original is copied to your temp folder (`naveta-backups`). A note the editor cannot line up block by block opens read-only.
 - **Local only.** The server listens on 127.0.0.1, works only inside the folders you configure and accepts changes only from its own page, not from other websites.
@@ -46,7 +46,7 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 
 ## What a note can hold
 
-Everything Obsidian writes in Markdown, shown formatted and edited in place. Type `/` on an empty line to pick a block from a list, or type the Markdown you know (`## ` makes a heading, `- [ ] ` a to-do, `> ` a quote).
+Everything a vault holds in Markdown, shown formatted and edited in place. Type `/` on an empty line to pick a block from a list, or type the Markdown you know (`## ` makes a heading, `- [ ] ` a to-do, `> ` a quote).
 
 | Block | What it is | Markdown |
 |---|---|---|
@@ -79,7 +79,7 @@ It stays out of the way until you need it: move the pointer to the left edge of 
 - **Right-click a note or file**: *Open in new tab*, *Open to the right* (two notes side by side), *Duplicate* (notes), *Move to…* (pick a folder by typing its name), *Copy path* (path in the vault, full path on disk, or a `[[link]]` to paste in another note), *Open in default app*, *Reveal in Finder*, *Rename…* and *Delete*.
 - **Right-click a folder**: *New note*, *New folder*, *Move to…*, *Copy path*, *Reveal in Finder*, *Rename…* and *Delete*. Right-click the empty space below the tree to create at the top of the vault.
 - **Renaming or moving** a note, file or folder updates the `[[links]]` to it in the other notes of the vault, as Obsidian does. **Delete** moves it to a trash folder (by default the vault's `.trash`, as in Obsidian); nothing is erased.
-- **Changes made elsewhere** (in Obsidian, on your phone, by Claude) show up in the tree on their own.
+- **Changes made elsewhere** (in Obsidian, on your phone, by your agent) show up in the tree on their own.
 
 ![The sidebar open on the Work vault: search box, + Note and + Folder, the folders Meetings and Projects, the notes Formatting, Launch Plan and Welcome, an image and an HTML page in grey; the right-click menu of Launch Plan is open with its Copy path submenu](docs/sidebar.jpg)
 
@@ -98,15 +98,15 @@ It stays out of the way until you need it: move the pointer to the left edge of 
 | `Ctrl+Z` | undo, in the note you are writing in |
 | `Ctrl+Shift+Z` or `Ctrl+Y` | redo |
 
-They stay clear of the Claude app's own shortcuts (`Cmd+K` is its command palette, `Cmd+\` closes a pane, `Cmd+number` is its own). Click inside the Naveta pane first so the keys reach it.
+They stay clear of the host app's own shortcuts (in the Claude app, for example, `Cmd+K` is its command palette, `Cmd+\` closes a pane and `Cmd+number` switches sessions). Click inside the Naveta pane first so the keys reach it.
 
 ## Set up with your own notes
 
-You need Node 20+ and Claude Code (the desktop app, for its browser pane).
+You need Node 20+ and a coding agent that runs commands: Claude Code, Codex, GitHub Copilot, Cursor or another. A browser panel beside the chat is best (Claude Code's browser pane, VS Code's Simple Browser, Cursor's browser); any browser works.
 
-### Let Claude Code do it
+### Let your agent do it
 
-Open Claude Code on the folder that holds your notes and say:
+Open your agent on the folder that holds your notes and say:
 
 > Set up naveta from https://github.com/SoyDonOnega/naveta following its SETUP_AGENT.md
 
@@ -124,16 +124,17 @@ cd ~/naveta && npm run setup
 
 The setup asks three things:
 
-1. **Folder with your notes.** A folder that holds several Obsidian vaults, a single vault, or a plain folder of `.md` files. Without Obsidian, a folder with notes in it becomes one desk; a folder of folders becomes one desk per subfolder.
+1. **Folder with your notes.** A folder that holds several vaults, a single vault, or a plain folder of `.md` files. A folder with notes right in it becomes one desk; a folder of folders becomes one desk per subfolder.
 2. **Order of the desks.**
-3. **Folder you open in Claude Code.** It writes a `naveta` entry into that folder's `.claude/launch.json`.
+3. **Folder you open in your agent.** The `/naveta` skill goes into its `.agents/skills/` (Codex, Copilot, Cursor and other agents that read Agent Skills) and `.claude/skills/` (Claude Code), plus a `naveta` entry in `.claude/launch.json` for Claude Code's browser pane.
 
-The setup also installs the `/naveta` skill in that folder. Then, in Claude Code:
+Then, in your agent:
 
 | You type | Naveta |
 |---|---|
-| `/naveta` | opens in the browser pane, beside the chat |
-| `/naveta launch plan` | opens the note that matches *launch plan*, on its own desk |
+| `/naveta` | opens beside the chat |
+| `/naveta Notes` | uses the folder called *Notes* (found in your project, home or cloud folders): each vault in it becomes a desk |
+| `/naveta open launch plan` | opens the note that matches *launch plan*, on its own desk |
 | `/naveta make Home warmer and call it Casa` | changes how that desk looks (see below) |
 | `/naveta setup` | runs the setup again |
 
@@ -154,7 +155,7 @@ How fast other devices see a change depends on that sync service, not on Naveta.
 
 ## Make it yours: just ask
 
-There is no settings screen. You change Naveta by asking Claude, in plain words: with `/naveta <what you want>` or just in the chat of the session where Naveta runs:
+There is no settings screen. You change Naveta by asking your agent, in plain words: with `/naveta <what you want>` or just in the chat of the session where Naveta runs:
 
 > Call the Work vault "Office" and put it first.
 
@@ -166,11 +167,11 @@ There is no settings screen. You change Naveta by asking Claude, in plain words:
 
 > Look at my notes and give each desk a look that fits what is in it.
 
-Claude follows [CUSTOMIZE.md](CUSTOMIZE.md): it knows what each desk can change (name, colours, font, size, spacing, the top bar, order of the vaults, trash folder), where your own additions go, and the taste rules that keep effects useful instead of noisy. Your choices live in `naveta.config.json` and `custom/`, which git does not track, so updating Naveta never overwrites them.
+Your agent follows [CUSTOMIZE.md](CUSTOMIZE.md): it knows what each desk can change (name, colours, font, size, spacing, the top bar, order of the vaults, trash folder), where your own additions go, and the taste rules that keep effects useful instead of noisy. Your choices live in `naveta.config.json` and `custom/`, which git does not track, so updating Naveta never overwrites them.
 
 ## Three looks, made by asking
 
-Each desk of the demo below was styled by one request. What Claude wrote is in [`docs/looks/`](docs/looks/): an entry for `naveta.config.json` and a few lines of `custom/custom.css`, so you can copy a look as it is.
+Each desk of the demo below was styled by one request. What the agent wrote is in [`docs/looks/`](docs/looks/): an entry for `naveta.config.json` and a few lines of `custom/custom.css`, so you can copy a look as it is.
 
 **"Make Work look like an early desktop computer: a dithered grey desk, the note as a window with a striped title bar, black and white only."** ([retro.css](docs/looks/retro.css))
 
@@ -182,7 +183,7 @@ Each desk of the demo below was styled by one request. What Claude wrote is in [
 
 **"Look at what is in Home and style it from that."** ([from-your-notes.css](docs/looks/from-your-notes.css))
 
-Claude reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Home holds a Sunday league and some plants, so it became matchday: chalk on mown grass, a league table with aligned figures, a yellow card for the quote and a scoreboard on top, renamed *Matchday*.
+The agent reads a sample of the notes (titles, headings, what they are about) without changing them, proposes a look in one line and applies it when you say yes. Home holds a Sunday league and some plants, so it became matchday: chalk on mown grass, a league table with aligned figures, a yellow card for the quote and a scoreboard on top, renamed *Matchday*.
 
 ![Home styled from its notes as matchday: mown-grass stripes, chalk headings, a league table, a scoreboard top bar](docs/look-notes.jpg)
 

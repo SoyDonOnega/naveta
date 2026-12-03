@@ -1,4 +1,4 @@
-# Customising Naveta (for Claude Code)
+# Customising Naveta (for any coding agent)
 
 Naveta has no settings screen. People change it by asking you, in plain words: "make the Home desk feel like paper", "call the Work vault Office", "put Code first", "give me a focus mode". This file is how you do it well.
 
@@ -14,7 +14,7 @@ Read it before you change anything. Never change a note in the person's vaults t
 
 Both `naveta.config.json` and `custom/` are the person's own: git does not track them, so updates to Naveta never overwrite them. Do not edit `src/`, `public/` or `server.js` for a personal taste; those are Naveta itself.
 
-To restart: stop and start the `naveta` preview server (`preview_stop`, then `preview_start` with name `naveta`). To reload: navigate the browser pane to the same address.
+To restart: stop the server process and start `node server.js` again (in Claude Code: `preview_stop`, then `preview_start` with name `naveta`). To reload: open the same address again in the browser panel.
 
 ## naveta.config.json
 

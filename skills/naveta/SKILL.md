@@ -1,27 +1,33 @@
 ---
 name: naveta
 description: >-
-  Opens Naveta, the user's Obsidian vaults (or Markdown folders) as editable pages, in the agent's browser panel; opens a given note on its own desk; or changes how a desk looks when the user asks in plain words. Sets Naveta up first if it is not installed. Use when the user runs /naveta [note name | change to make | setup].
+  Opens Naveta, the user's vaults (folders of Markdown notes) as editable pages, in the agent's browser panel; points it at the folder that holds the vaults; opens a given note; or changes how a desk looks when the user asks in plain words. Sets Naveta up first if it is not installed. Use when the user runs /naveta [folder | open <note> | change to make | setup].
 license: MIT
-compatibility: Node 20+, a browser panel the agent can drive, a local Naveta checkout
-argument-hint: "[note name | change to make | setup]"
+compatibility: Node 20+, a local Naveta checkout; any coding agent that runs shell commands. A browser panel next to the chat is best; any browser works.
+argument-hint: "[folder | open <note> | change to make | setup]"
 disable-model-invocation: true
 ---
 
 # Naveta
 
-Opens Naveta beside the conversation and works with it: start it, show a note, or make it look the way the user asks. It never edits the user's notes to do any of this, and it never deletes a file.
+Opens Naveta beside the conversation and works with it: start it, point it at a folder of vaults, show a note, or make it look the way the user asks. It never edits the user's notes to do any of this, and it never deletes a file.
 Paths in this file are relative to the skill root (the folder that contains this SKILL.md).
 
 ## When invoked
 
-1. **Find the install.** Read the project's launch configuration for an entry named `naveta`. Its server path (`.../server.js`) gives the Naveta folder; its `port` gives the address `http://127.0.0.1:<port>`.
-   - No entry, or the argument is `setup`: follow `SETUP_AGENT.md` in the Naveta folder (clone `https://github.com/SoyDonOnega/naveta` first if there is no folder), then come back to step 2.
-2. **Start it** (reuse it if it is already running) and open the address in the agent's browser panel.
+1. **Find the install.** Read `install.json` next to this file: `folder` is the Naveta folder, `port` gives the address `http://127.0.0.1:<port>`. No `install.json`: look for a `naveta` entry in the project's `.claude/launch.json` (its `server.js` path gives the folder).
+   - Nothing found, or the argument is `setup`: follow `SETUP_AGENT.md` in the Naveta folder (clone `https://github.com/SoyDonOnega/naveta` first if there is no folder), then come back to step 2.
+2. **Start it.** If the address already answers, reuse it. Otherwise start `node <folder>/server.js` in the background (see *Harness notes*) and wait until the address answers. Open the address in the agent's browser panel.
 3. **Read the argument** and do one of these:
    - **Nothing:** stop here. Say in one line that Naveta is open, with the address.
-   - **A note** (a name or part of one, e.g. `/naveta launch plan`): fetch `/api/tree` from the server, pick the best match by file name (exact, then starts with, then contains), and open `/?p=<URL-encoded path>`. Several equally good matches: list up to five and ask which one. None: say so and leave Naveta open.
-   - **A change to make** (e.g. `/naveta make the Home desk warmer`, `/naveta call Work "Office" and put it first`, `/naveta style each desk from what is in it`): read `CUSTOMIZE.md` in the Naveta folder and follow it exactly, including its reference looks, its taste rules and its checks. A look from the notes reads them without changing them and asks before applying. Then restart or reload as it says, and show the result in the panel.
+   - **A folder** (a name or a path, e.g. `/naveta Notes`, `/naveta ~/Drive/Notes`): it is the folder that holds the vaults; each vault in it becomes a desk.
+     - A path: use it. A name: run `node <folder>/scripts/root.js "<name>" --from "<project folder>"`. It lists folders with that name (project folder, home, cloud folders such as Google Drive, OneDrive, Dropbox and iCloud) and the desks each would show.
+     - Pick the one with desks. Several with desks: list them (path and desks) and ask which one. None: say so and change nothing.
+     - Run `node <folder>/scripts/root.js --set "<path>"`, restart Naveta and open it. Say which desks it shows.
+     - Desk looks are kept: a look applies to any vault with the same name.
+   - **A note** (`/naveta open launch plan`): fetch `/api/tree` from the server, pick the best match by file name (exact, then starts with, then contains), and open `/?p=<URL-encoded path>`. Several equally good matches: list up to five and ask which one. None: say so and leave Naveta open.
+   - **A change to make** (a request in words, e.g. `/naveta make the Home desk warmer`, `/naveta call Work "Office" and put it first`, `/naveta style each desk from what is in it`): read `CUSTOMIZE.md` in the Naveta folder and follow it exactly, including its reference looks, its taste rules and its checks. A look from the notes reads them without changing them and asks before applying. Then restart or reload as it says, and show the result in the panel.
+   - Unsure whether one word is a folder or a note: try it as a folder first; if no folder has that name, try it as a note.
 4. **Report** in one or two lines: what is open or what changed, and how to undo a change.
 
 ## Rules
@@ -30,14 +36,21 @@ Paths in this file are relative to the skill root (the folder that contains this
 - Customisation goes only in `naveta.config.json` and `custom/`; never in Naveta's own code (`src/`, `public/`, `server.js`).
 - A change that breaks a taste rule in `CUSTOMIZE.md` is not made: say which rule in one line and offer the version that keeps it.
 - The server listens on 127.0.0.1 only; do not expose it.
+- New vaults added to the folder show up as desks on their own; no restart is needed.
 - Answer in the user's language.
 
 ## Resources
 
+- `install.json` (written by the setup): Naveta folder and port.
 - `SETUP_AGENT.md` (Naveta folder): first-time setup.
 - `CUSTOMIZE.md` (Naveta folder): what can change, where it lives, taste rules, checks.
+- `scripts/root.js` (Naveta folder): finds a folder by name and sets it as the root.
 
 ## Harness notes
 
-- Claude Code (desktop app): the launch configuration is `.claude/launch.json` in the project folder; start and open it with `preview_start` using the name `naveta`, then `navigate` the browser pane to a note's address. Restart after a config change with `preview_stop` and `preview_start`.
-- The skill is installed by `npm run setup` into the project's skills folder (`<project>/.claude/skills/naveta/`), next to the launch entry it reads.
+- Start and stop: any agent can run `node <folder>/server.js` as a background process and stop that process to restart. Where the harness has a dev-server tool, use it.
+- Claude Code (desktop app): the setup adds a `naveta` entry to `.claude/launch.json`; start it with `preview_start` name `naveta` (it opens the browser pane), restart with `preview_stop` and `preview_start`, and `navigate` the pane to a note's address.
+- VS Code (GitHub Copilot and other agents in it): open the address in the Simple Browser (command `simpleBrowser.show`), beside the chat.
+- Cursor: open the address in its built-in browser.
+- No browser panel (a terminal agent such as Codex CLI): open the address in the default browser (`open` on macOS, `xdg-open` on Linux, `start` on Windows).
+- The setup installs this skill in the project's `.agents/skills/naveta/` (read by agents that follow the Agent Skills format) and `.claude/skills/naveta/` (Claude Code).

@@ -1642,7 +1642,13 @@ async function sync(fresh = false) {
   try {
     const open = desks.flatMap(d => [d.path, d.right?.path]).filter(Boolean)
     const qs = open.map(p => `p=${encodeURIComponent(p)}`).join('&')
-    const { tree: sig, notes } = await (await fetch(`/api/changes?${qs}${fresh ? '&fresh' : ''}`)).json()
+    const { tree: sig, notes, desks: names } = await (await fetch(`/api/changes?${qs}${fresh ? '&fresh' : ''}`)).json()
+    // A vault was added to the folder (or removed): save, then load the page
+    // again with the new set of desks. Tabs and places are remembered.
+    if (names && names.join('\n') !== desks.map(d => d.vault).join('\n')) {
+      await Promise.all(desks.flatMap(d => [d.flush(), d.right?.flush()]))
+      return void location.reload()
+    }
     if (treeSig !== null && sig !== treeSig) await refreshTree()
     treeSig = sig
     for (const d of desks) {
