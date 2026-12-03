@@ -576,6 +576,7 @@ class Desk {
     this.el.classList.add('split')
     if (this.index === active) document.body.classList.add('split-shown')
     await this.right.go(path)
+    this.fitTablesSoon()
     remember()
   }
   async closeRight() {
@@ -587,6 +588,7 @@ class Desk {
     this.q('.right .editor').replaceChildren()
     this.el.classList.remove('split')
     if (this.index === active) document.body.classList.remove('split-shown')
+    this.fitTablesSoon()
     remember()
   }
 
@@ -712,7 +714,8 @@ class Desk {
         }],
       ])
     }
-    crepe.on(api => api.markdownUpdated(() => this.schedule()))
+    crepe.on(api => api.markdownUpdated(() => (this.schedule(), this.fitTablesSoon())))
+    requestAnimationFrame(() => this.fitTables())
     this.status('')
   }
 
@@ -721,6 +724,74 @@ class Desk {
     const now = fromEditor(this.crepe.getMarkdown())
     const body = aligned(this.body, this.base) ? merge(this.body, this.base, now) : now
     return { text: `${this.front}${body}\n`, body, now }
+  }
+  // Tables fit the page width. Left alone, a table with one long column
+  // squeezes the short ones to a letter per line; so each column gets a
+  // minimum width from its own content (its longest word, up to its natural
+  // width, never more than a third of the table) and the long columns share
+  // the rest. Done with a style rule per table: the editor redraws its own
+  // DOM, so nothing is set on the table itself.
+  fitTablesSoon() {
+    clearTimeout(this.fitTimer)
+    this.fitTimer = setTimeout(() => this.fitTables(), 400)
+  }
+  fitTables() {
+    const root = this.q('.editor .ProseMirror')
+    if (!this.tableStyle) {
+      this.tableStyle = document.createElement('style')
+      document.head.append(this.tableStyle)
+    }
+    if (!root) return void (this.tableStyle.textContent = '')
+    const side = this.index === -1 ? '.right' : '.main'
+    const scope = `.desk[data-vault="${CSS.escape(this.vault)}"] > ${side} .ProseMirror`
+    const ctx = (Desk.measure ??= document.createElement('canvas').getContext('2d'))
+    const rules = []
+    ;[...root.children].forEach((block, i) => {
+      const table = block.querySelector?.('table:not(.drag-preview table)')
+      if (!table) return
+      const rows = [...table.rows]
+      const cols = Math.max(0, ...rows.map(r => r.cells.length))
+      const avail = (table.parentElement?.clientWidth || root.clientWidth) - 2
+      if (!cols || avail <= 0) return
+      const want = []
+      const words = []
+      for (let j = 0; j < cols; j++) {
+        let natural = 0
+        let word = 0
+        for (const r of rows) {
+          const cell = r.cells[j]
+          if (!cell) continue
+          const cs = getComputedStyle(cell)
+          ctx.font = cs.font
+          const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2
+          for (const line of cell.innerText.split('\n')) natural = Math.max(natural, ctx.measureText(line).width + pad)
+          for (const w of cell.innerText.split(/\s+/)) word = Math.max(word, ctx.measureText(w).width + pad)
+        }
+        want.push(Math.min(natural, Math.max(Math.min(word, 220), 64), avail / 3))
+        words.push(Math.min(word, 160))
+      }
+      // Too narrow even for one word per column (a split side, a phone): stack
+      // the table, one card per row, each value under its column's name.
+      const T = `${scope} > :nth-child(${i + 1}) table`
+      if (words.reduce((a, b) => a + b, 0) > avail) {
+        const head = [...(rows[0]?.cells ?? [])].map(c => c.innerText.trim())
+        rules.push(`${T}, ${T} tbody, ${T} tr, ${T} td { display: block !important; width: 100% !important; min-width: 0 !important; }`)
+        rules.push(`${T} tr:has(> th) { display: none !important; }`)
+        rules.push(`${T} tr { border-top: 1px solid var(--line); padding: 6px 0 8px; }`)
+        rules.push(`${T} td { border: 0 !important; padding: 2px 10px !important; }`)
+        head.forEach((h, j) => {
+          if (h) rules.push(`${T} td:nth-child(${j + 1})::before { content: ${JSON.stringify(h)}; display: block; margin-top: 4px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); }`)
+        })
+        return
+      }
+      const total = want.reduce((a, b) => a + b, 0)
+      const scale = total > avail * 0.85 ? (avail * 0.85) / total : 1
+      want.forEach((w, j) => {
+        const px = Math.floor(w * scale)
+        rules.push(`${scope} > :nth-child(${i + 1}) tr > :nth-child(${j + 1}) { min-width: ${px}px !important; }`)
+      })
+    })
+    this.tableStyle.textContent = rules.join('\n')
   }
   schedule() {
     clearTimeout(this.timer)
@@ -1049,6 +1120,7 @@ window.addEventListener('keydown', ev => {
 
 localStorage.removeItem('pinned') // the sidebar is no longer pinned by a shortcut
 window.addEventListener('beforeunload', () => desks.forEach(d => (void d.flush(), void d.right?.flush())))
+window.addEventListener('resize', () => desks.forEach(d => (d.fitTablesSoon(), d.right?.fitTablesSoon())))
 
 // Diagnostic: which notes survive a round trip through the editor unchanged.
 window.navetaCheck = async () => {
