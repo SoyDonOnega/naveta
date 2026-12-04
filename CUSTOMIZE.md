@@ -32,12 +32,13 @@ To restart: stop the server process and start `node server.js` again (in Claude 
 
 - **Order:** the order of `vaults` is the order of the desks, left to right as you swipe.
 - **A vault as a plain name** takes the next preset in order: `serif`, `mono`, `rounded`, `sans`.
+- **A vault not in the list** (added to the root after setup) shows as a desk on its own, with the `plain` preset: black and white, no texture. Add it to the list to place it and style it.
 - **A vault as an object** can set:
 
 | Key | What it changes |
 |---|---|
 | `label` | name shown in the top bar |
-| `preset` | `serif`, `mono`, `rounded` or `sans`: the starting look |
+| `preset` | `serif`, `mono`, `rounded`, `sans` or `plain`: the starting look |
 | `shape` | top bar: `square`, `rounded`, `pill` or `ticket` |
 | `visor` | colour of the vault name in the top bar |
 | `bg`, `side`, `ink`, `sub`, `line` | page background, sidebar, text, secondary text, thin lines |

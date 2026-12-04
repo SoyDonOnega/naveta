@@ -283,7 +283,8 @@ const DESK = `
 </section>`
 
 // Theme presets. Desks take them in order (1st serif, 2nd mono, ...) unless the
-// config names a preset or overrides a value for that vault:
+// config names a preset or overrides a value for that vault. A vault added
+// after setup, not listed in the config, gets `plain`: no colour, no texture.
 //   "vaults": [{ "name": "Notes", "preset": "mono", "tone": "#7CC48A" }]
 const PRESETS = {
   serif: { bg: '#0B0C10', side: '#101218', ink: '#ECEAE4', sub: '#8A8C94', line: '#262833', tone: '#8FA6D6',
@@ -296,6 +297,8 @@ const PRESETS = {
   sans: { bg: '#0A0A0A', side: '#0F0F0F', ink: '#FAFAF8', sub: '#8C8C8C', line: '#2A2A2A', tone: '#D06A5A',
     font: "Inter, 'Helvetica Neue', Arial, sans-serif", size: '15px', leading: '1.55', radius: '0',
     texture: 'linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 120px 100%' },
+  plain: { bg: '#0A0A0A', side: '#0F0F0F', ink: '#FAFAF8', sub: '#8C8C8C', line: '#2A2A2A', tone: '#FAFAF8',
+    font: "Inter, 'Helvetica Neue', Arial, sans-serif", size: '15px', leading: '1.6', radius: '0', texture: 'none' },
 }
 // The visor (the rolling sign at the top left) takes the tone as its fill by
 // default; each preset has its own sign shape.
@@ -303,6 +306,7 @@ Object.assign(PRESETS.serif, { shape: 'ticket' })
 Object.assign(PRESETS.mono, { shape: 'square' })
 Object.assign(PRESETS.rounded, { shape: 'pill' })
 Object.assign(PRESETS.sans, { shape: 'rounded' })
+Object.assign(PRESETS.plain, { shape: 'square' })
 for (const t of Object.values(PRESETS)) Object.assign(t, { visor: t.tone, visorInk: t.bg })
 const ORDER = ['serif', 'mono', 'rounded', 'sans']
 function themeFor(index, settings) {

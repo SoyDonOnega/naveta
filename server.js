@@ -47,9 +47,13 @@ async function vaultNames() {
 }
 const isObsidian = async v => !!(await stat(join(ROOT, v, '.obsidian')).catch(() => null))
 let VAULTS = await vaultNames()
+// A vault the config does not list (one added to the root later) opens with
+// the plain look until someone styles it.
 const settingsOf = name => {
-  const v = (config.vaults ?? []).find(x => typeof x === 'object' && x.name === name)
-  return v ?? {}
+  const list = Array.isArray(config.vaults) ? config.vaults : []
+  const v = list.find(x => typeof x === 'object' && x.name === name)
+  if (v) return v
+  return list.length && !list.includes(name) ? { preset: 'plain' } : {}
 }
 
 const backedUp = new Set()
