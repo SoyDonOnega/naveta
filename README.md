@@ -2,13 +2,13 @@
 
 **Beta.** Your notes, right next to your coding agent (Claude Code, Codex, GitHub Copilot, Cursor and others). With the best look, and the look you ask for.
 
-▶ [Watch the 76-second tour](motions/naveta-0.2.0/naveta.mp4)
+▶ [Watch the 67-second tour](motions/naveta-0.2.0/naveta.mp4)
 
 - **Your notes, next to your agent.** You and your agent work on the same `.md` file. It adds a line, you tick a box, it reads what is left: each sees the other's change at once.
 - **With the best look.** The same file opens as a formatted page. You write straight onto it, with no separate edit mode, and the file keeps its plain Markdown.
-- **The look you ask for.** The same note, another look on each desk. Ask for a new colour; then a colour and a font; then a magazine, an early computer or a blueprint; or no limits at all. You ask in words; the look lives in `naveta.config.json` and `custom/`. See [Make it yours](#make-it-yours-just-ask).
-- **Your way.** Ask your agent to look at what is in a desk and give it a look to match: a vault that holds a Sunday league becomes *Matchday*. The same files: nothing is copied, nothing is deleted. See [Three looks](#three-looks-made-by-asking).
-- **New in 0.2.0.** Properties as a form, a table of contents that follows the headings, images you paste or drop, search across every note, PDFs you can fill in, mark up and sign, and CSV files as tables you can edit. See [What it does](#what-it-does).
+- **The look you ask for.** The same note, another look on each desk. Ask for a new colour; then a colour and a font; then a magazine, an old computer or a blueprint; or no limits at all. You ask in words; the look lives in `naveta.config.json` and `custom/`. See [Make it yours](#make-it-yours-just-ask).
+- **Your way.** Ask your agent to look at what is in a desk and give it a look. It reads the notes first, then styles the desk to match: a vault that holds a Sunday league becomes *Matchday*. The same files: nothing is copied, nothing is deleted. See [Three looks](#three-looks-made-by-asking).
+- **More than text.** Properties as a form, a table of contents that follows the headings, images you paste or drop, search across every note, PDFs you can fill in, mark up and sign, and CSV files as tables you can edit. See [What it does](#what-it-does).
 
 *Naveta* is Galician for the drawer of a desk. Each vault becomes a desk; swipe sideways with two fingers to open the next drawer.
 

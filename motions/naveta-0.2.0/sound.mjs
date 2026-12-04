@@ -7,11 +7,9 @@
 // from opengameart.org unless noted:
 // - music: "Chill", Alex McCulloch (Pro Sensory), first 78 s. /content/chill-pro-sensory
 // - step, land, shoe-off, shoe-drop, book-close, page-short: Kenney, 50 RPG sound effects. /content/50-rpg-sound-effects
-// - glass, toggle, scroll, drop, click: Kenney, Interface Sounds. /content/interface-sounds
+// - glass, toggle, switch: Kenney, Interface Sounds. /content/interface-sounds
 // - blip, jump, powerup: Kenney, 63 Digital sound effects. /content/63-digital-sound-effects-lasers-phasers-space-etc
 // - typing, key: Unicae Games, Keyboard Soundpack #1. /content/keyboard-soundpack-1-typing-and-single-keystrokes
-// - pencil: antumdeluge, Pencil Sounds. /content/pencil-sounds
-// - camera: themightyglider, Camera. /content/camera
 // - swish: artisticdude, Swishes Sound Pack. /content/swishes-sound-pack
 // - whistle: splicesound, Wikimedia Commons, File:218318_splicesound_referee-whistle-blow-gymnasium.wav
 // - note: made here, no file (a soft mallet tone).
@@ -19,7 +17,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, renameSync } from 'node:fs';
 
-const T = 76;          // length of the motion, as `const T` in naveta.html
+const T = 67;          // length of the motion, as `const T` in naveta.html
 const MUSIC_DB = -34;  // music bed level; set to null to leave the music out
 const GAIN_DB = 8;     // whole mix, before the limiter
 
@@ -29,13 +27,14 @@ const scale = [523.25, 587.33, 659.26, 698.46, 783.99, 880.0]; // C5 D5 E5 F5 G5
 // [time in s, sound, gain in dB, options]. Times come from the beats in naveta.html.
 // Options: ss = start inside the sound, d = length, rate = speed, f = pitch of a note in Hz.
 const cues = [
-  // S0: the box walks in (8 steps), jumps, loses a shoe, lands in the pose of the logo, comes toward you.
+  // S0: the box walks in (8 steps), jumps, loses a shoe, lands in the pose of the logo, turns dark, comes toward you.
   ...Array.from({ length: 8 }, (_, i) => [0.1 + (i + 1) * 0.3, 'step', i === 7 ? -15 : -18, { rate: i % 2 ? 1.75 : 1.6 }]),
   [2.65, 'jump', -14],
   [2.72, 'shoe-off', -10],                                   // the front shoe comes off
   [3.2, 'land', -6],
   [3.4, 'shoe-drop', -9],                                    // and lands beside the box
   [3.55, 'glass', -8],
+  [4.5, 'switch', -8],                                       // white turns to black
   [5.15, 'swish', -5, { rate: 0.35 }],
   // S1: you write to the agent, the agent edits the .md, you tick a box.
   [9.2, 'typing', -9, { d: 0.8 }],
@@ -50,18 +49,13 @@ const cues = [
   ...scale.map((f, i) => [28.9 + i * 2.75, 'note', -10, { f }]),
   ...[1046.5, 1318.5, 1568.0, 2093.0].map((f, i) => [45.4 + i * 0.07, 'note', -13, { f }]),
   [45.4, 'powerup', -14],
-  // S5: the six features.
-  [54.0, 'key', -8], [54.15, 'key', -10],                    // properties as a form
-  [55.7, 'scroll', -10, { d: 0.6 }],                         // table of contents
-  [57.4, 'camera', -8],                                      // pasted image
-  [59.1, 'drop', -8],                                        // search finds it
-  [60.8, 'pencil', -4, { d: 1.1 }],                          // PDF signature
-  [62.5, 'click', -6],                                       // CSV cell
-  // S6: you ask the agent; Home becomes Matchday.
-  [66.6, 'typing', -9, { d: 0.9 }],
-  [68.55, 'whistle', -9],
+  // S6: you ask the agent, send it, it reads Home and answers; on the whistle Home becomes Matchday.
+  [54.0, 'typing', -9, { d: 2.7 }],
+  [56.9, 'key', -6],                                         // you send the request
+  [58.0, 'blip', -14, { d: 0.4 }],
+  [58.95, 'whistle', -9],
   // S7: the drawer closes.
-  [73.2, 'book-close', -7],
+  [64.2, 'book-close', -7],
 ];
 
 const files = Object.fromEntries(readdirSync('sound').map(f => [f.replace(/\.\w+$/, ''), `sound/${f}`]));
