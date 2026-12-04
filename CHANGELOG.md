@@ -4,6 +4,8 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - Tests: `npm test` runs the real server and editor on a copy of the demo vaults (Playwright, Chromium). They check that typing in any note changes only the typed text, that undo restores the file and that desks, swipe, search and the file API work. They run on GitHub for every push.
@@ -47,6 +49,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 - First version to try: your vaults as editable pages next to your coding agent, one desk per vault, notes that save byte for byte, `/naveta <folder>` to open another folder in its own tab and looks changed by asking in plain words.
 
-[Unreleased]: https://github.com/SoyDonOnega/naveta/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/SoyDonOnega/naveta/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/SoyDonOnega/naveta/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SoyDonOnega/naveta/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SoyDonOnega/naveta/releases/tag/v0.1.0

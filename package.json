@@ -1,6 +1,6 @@
 {
   "name": "naveta",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Naveta: your vaults, your structure, open and editable next to your coding agent, one swipeable desk per vault",
