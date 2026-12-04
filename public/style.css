@@ -328,3 +328,13 @@ body:has(.desk.current .viewer.frame) #visor { background: transparent; border-c
 .milkdown .embed-note .milkdown, .milkdown .embed-note .ProseMirror { padding: 0 !important; margin: 0 !important; }
 .milkdown .embed-note .ProseMirror > * { margin-left: 0 !important; }
 .milkdown .embed-frame iframe { display: block; width: 100%; height: 480px; border: 1px solid var(--line); border-radius: 6px; background: #FFFFFF; }
+
+/* Printing a PDF: only its pages, one per sheet. */
+.pdf-printout { display: none; }
+@media print {
+  html, body { height: auto; overflow: visible; background: #fff !important; }
+  body > :not(.pdf-printout) { display: none !important; }
+  .pdf-printout { display: block; }
+  .pdf-printout img { display: block; width: 100vw; height: 100vh; object-fit: contain; break-after: page; }
+  .pdf-printout img:last-child { break-after: auto; }
+}

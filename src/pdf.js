@@ -1,7 +1,7 @@
 // PDFs in Naveta: drawn by pdf.js inside the page (not by the browser's PDF
 // viewer), so a sideways swipe still moves the desks. The card's header is the
 // path bar: the page, shape, signature and colour on the left; zoom,
-// download on the right. A pinch zooms. Pages are drawn as they come
+// download and print on the right. A pinch zooms. Pages are drawn as they come
 // near the screen; their text can be selected and copied.
 //
 // Shapes and signatures first float over the page: they can be moved,
@@ -121,7 +121,8 @@ export async function showPdf(box, src, desk) {
   const sep = () => el('span', 'pdf-sep')
   const edit = el('span', 'pdf-tools pdf-edit')
   edit.append(tShape, tSign, tColor, tSave)
-  tools.append(button('&minus;', 'Zoom out', () => zoomTo(zoom / 1.2)), pct, button('+', 'Zoom in', () => zoomTo(zoom * 1.2)), download)
+  tools.append(button('&minus;', 'Zoom out', () => zoomTo(zoom / 1.2)), pct, button('+', 'Zoom in', () => zoomTo(zoom * 1.2)), download,
+    button(icon('<path d="M4.5 6V2.5h7V6M4.5 11.5H3V6h10v5.5h-1.5M4.5 9.5h7V14h-7z"/>'), 'Print', ev => printAll(ev.currentTarget)))
   const left = el('span', 'pdf-left')
   left.append(at, sep(), edit)
   bar.append(left, tools, menu)
@@ -454,6 +455,45 @@ export async function showPdf(box, src, desk) {
       desk.banner(`Could not save the PDF: ${err.message}`)
       tSave.disabled = false
       changed()
+    }
+  }
+  // Print: every page drawn sharp as an image, one per sheet at the page's own
+  // size; the rest of Naveta is hidden while the print dialog is open.
+  async function printAll(btn) {
+    if (btn.disabled) return
+    btn.disabled = true
+    const out = el('div', 'pdf-printout')
+    const size = el('style')
+    const urls = []
+    try {
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n)
+        const vp = page.getViewport({ scale: 150 / 72 })
+        const c = document.createElement('canvas')
+        c.width = Math.ceil(vp.width)
+        c.height = Math.ceil(vp.height)
+        const g = c.getContext('2d')
+        g.fillStyle = '#fff'
+        g.fillRect(0, 0, c.width, c.height)
+        await page.render({ canvas: c, viewport: vp }).promise
+        const url = URL.createObjectURL(await new Promise(ok => c.toBlob(ok, 'image/png')))
+        urls.push(url)
+        const img = new Image()
+        img.src = url
+        await img.decode()
+        out.append(img)
+      }
+      size.textContent = `@page { size: ${first.width}pt ${first.height}pt; margin: 0; }`
+      document.head.append(size)
+      document.body.append(out)
+      window.print()
+    } catch (err) {
+      desk.banner(`Could not print the PDF: ${err.message}`)
+    } finally {
+      out.remove()
+      size.remove()
+      urls.forEach(u => URL.revokeObjectURL(u))
+      btn.disabled = false
     }
   }
   return doc

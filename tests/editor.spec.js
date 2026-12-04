@@ -1,5 +1,7 @@
 // What a person does in the page: open notes, write, undo, switch desks, search.
+import { writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { PDFDocument } from '@cantoo/pdf-lib'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { notesIn, settled, startNaveta } from './naveta.js'
@@ -101,6 +103,20 @@ test('a PDF shows its pages, page number, zoom and selectable text, and a swipe 
   await desk.getByTitle('Zoom in').click()
   await expect(desk.locator('.pdf-zoom')).toHaveText('120%')
   await expect(desk.locator('.pdf-tools a')).toHaveAttribute('download', 'Sample.pdf')
+  // Print: catch what would go to the printer and print it to a PDF instead.
+  await page.evaluate(() => {
+    URL.revokeObjectURL = () => {}
+    window.print = () => (window.printed = [document.querySelector('.pdf-printout').cloneNode(true), document.head.lastElementChild.cloneNode(true)])
+  })
+  await desk.getByTitle('Print').click()
+  await page.waitForFunction(() => window.printed)
+  await expect(desk.getByTitle('Print')).toBeEnabled()
+  expect(await page.locator('.pdf-printout').count()).toBe(0)
+  await page.evaluate(() => (document.body.append(window.printed[0]), document.head.append(window.printed[1])))
+  const printed = await page.pdf({ preferCSSPageSize: true })
+  await page.evaluate(() => window.printed.forEach(e => e.remove()))
+  writeFileSync(test.info().outputPath('printed.pdf'), printed)
+  expect((await PDFDocument.load(printed)).getPageCount()).toBe(3)
   // Zoomed wider than the card, a sideways swipe first pans the page; at 100% it moves desks.
   await desk.getByTitle('Zoom out').click()
   await expect(desk.locator('.pdf-zoom')).toHaveText('100%')
