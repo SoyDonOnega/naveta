@@ -1,6 +1,6 @@
 # PDFs
 
-A PDF opens in Naveta's own viewer as one card under the path bar: page number on the left with the drawing tools (shape, signature, colour), zoom, download and print on the right. Shapes and signatures float until Save, which writes them into the file after backing up the original. Every signature drawn is kept to pick again. Print sends only the pages, one per sheet.
+A PDF opens in Naveta's own viewer as one card under the path bar: page number on the left with the drawing tools (shape, signature, colour), zoom, download and print on the right. Shapes and signatures float until Save, which writes them into the file after backing up the original. Every signature drawn is kept to pick again. The fields of a fillable PDF (text, checkbox, radio, choice) can be typed into; the same Save writes their values into the file, and the fields stay fields. Print sends only the pages, one per sheet.
 
 ## Sub-features
 
@@ -9,6 +9,7 @@ A PDF opens in Naveta's own viewer as one card under the path bar: page number o
 - `pdf-shape` a shape in the chosen colour; the shape tool ends after one shape.
 - `pdf-signature` place a saved signature; draw a new one in the pad.
 - `pdf-save` Save writes the marks into the file and backs up the original.
+- `pdf-form` type in a fillable PDF's fields; Save writes the values; nothing counts as changed until the user changes a field.
 - `pdf-print` print renders every page and leaves nothing behind.
 
 ## How to get to it (user POV)
@@ -28,8 +29,18 @@ Preconditions: a fresh run; the journey writes a two-page `Work/Contract.pdf` an
 - **Print.** Replace `window.print` to count `.pdf-printout img` (2) and click `Print`. No `.pdf-printout` remains.
 - **Proof.** `journeys/pdf.mjs`: screenshots before and after Save.
 
+### Fill in a form (`journeys/pdf-form.mjs`)
+
+Preconditions: the journey writes `Work/Form.pdf` with pdf-lib: text field `name`, checkbox `agree`, radio group `plan` (`a` preselected, `b`) and dropdown `city` (`x`, `y`).
+
+- **Fields show.** `.annotationLayer input`, `select` are on page 1; `.pdf-save` is hidden (a preselected radio is not a change).
+- **Type.** Fill `name` with `Ónega ñ €`, tick `agree`, click radio `b`, choose `y`. `.pdf-save` reads `Save (4)`.
+- **Zoom while typing.** `Zoom in` then `Zoom out`: `name` still holds `Ónega ñ €`, still `Save (4)`.
+- **Save.** Click `.pdf-save`. It hides; the reopened PDF shows the values; pdf-lib reads `name` = `Ónega ñ €`, `agree` checked, `plan` = `b`, `city` = `y`.
+
 ## Gotchas
 
 - Wait for the desk to stop sliding (`settle()`) before clicking on the page, or marks land in the wrong place.
 - The real print dialog cannot be driven headless; the journey stops at what would be printed.
+- Typed field values that are not saved are lost when the PDF is left, as marks are.
 - Leaving a PDF frees it; a page error there fails the journey.

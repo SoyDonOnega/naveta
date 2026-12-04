@@ -1,0 +1,57 @@
+// A fillable PDF: type in a text field, tick a box, pick a radio and a choice, zoom while typing, Save.
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { PDFDocument } from '@cantoo/pdf-lib'
+
+export default async ({ page, run, expect, shot, step, settle }) => {
+  const pdf = await PDFDocument.create()
+  const p = pdf.addPage([595, 842])
+  const form = pdf.getForm()
+  form.createTextField('name').addToPage(p, { x: 60, y: 740, width: 300, height: 24 })
+  form.createCheckBox('agree').addToPage(p, { x: 60, y: 690, width: 18, height: 18 })
+  const plan = form.createRadioGroup('plan')
+  plan.addOptionToPage('a', p, { x: 60, y: 640, width: 18, height: 18 })
+  plan.addOptionToPage('b', p, { x: 120, y: 640, width: 18, height: 18 })
+  plan.select('a')
+  const city = form.createDropdown('city')
+  city.addOptions(['x', 'y'])
+  city.addToPage(p, { x: 60, y: 580, width: 160, height: 24 })
+  const file = join(run.vaults, 'Work', 'Form.pdf')
+  await writeFile(file, await pdf.save())
+
+  await page.goto(`${run.url}/?p=${encodeURIComponent('Work/Form.pdf')}`)
+  const desk = page.locator('.desk.current')
+  const layer = desk.locator('.pdf-page').first().locator('.annotationLayer')
+  const name = layer.locator('.textWidgetAnnotation input')
+  await expect(name).toBeVisible()
+  await settle()
+  await expect(layer.locator('.choiceWidgetAnnotation select')).toBeVisible()
+  await expect(desk.locator('.pdf-save')).toBeHidden()
+  step('open Work/Form.pdf', 'fields shown, no Save: a preselected radio is not a change')
+
+  await name.fill('Ónega ñ €')
+  await layer.locator('.checkBox input').check()
+  await layer.locator('.radioButton input').nth(1).check()
+  await layer.locator('.choiceWidgetAnnotation select').selectOption('y')
+  await expect(desk.locator('.pdf-save')).toHaveText('Save (4)')
+  step('fill the four fields', 'Save (4)')
+  await name.focus()
+  await desk.getByTitle('Zoom in').click()
+  await desk.getByTitle('Zoom out').click()
+  await expect(desk.locator('.pdf-zoom')).toHaveText('100%')
+  await expect(layer.locator('.textWidgetAnnotation input')).toHaveValue('Ónega ñ €')
+  await expect(desk.locator('.pdf-save')).toHaveText('Save (4)')
+  step('zoom in and out', 'the text keeps its value, still Save (4)')
+  await shot('filled-before-save')
+
+  await desk.locator('.pdf-save').click()
+  await expect(desk.locator('.pdf-save')).toBeHidden({ timeout: 15_000 })
+  await expect(layer.locator('.textWidgetAnnotation input')).toHaveValue('Ónega ñ €')
+  const saved = (await PDFDocument.load(await readFile(file))).getForm()
+  expect(saved.getTextField('name').getText()).toBe('Ónega ñ €')
+  expect(saved.getCheckBox('agree').isChecked()).toBe(true)
+  expect(saved.getRadioGroup('plan').getSelected()).toBe('b')
+  expect(saved.getDropdown('city').getSelected()).toEqual(['y'])
+  step('Save', 'reopened PDF shows the values; the file holds name, agree, plan b, city y')
+  await shot('after-save')
+}

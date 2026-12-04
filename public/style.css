@@ -296,7 +296,7 @@ body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events:
 .pdf-pages { flex: 1; overflow: auto; padding: 16px; background: var(--bg); }
 .pdf-page { position: relative; margin: 0 auto 16px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .pdf-page canvas { display: block; width: 100%; height: 100%; }
-.pdf-page { --total-scale-factor: var(--scale-factor); }
+.pdf-page { --total-scale-factor: var(--scale-factor); --scale-round-x: 1px; --scale-round-y: 1px; }
 /* Selectable text over each page: pdf.js's own text-layer rules. */
 .pdf-page .textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; letter-spacing: normal; word-spacing: normal;
   text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0;
@@ -307,6 +307,18 @@ body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events:
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
 .pdf-page .textLayer .markedContent { display: contents; }
 .pdf-page .textLayer ::selection { background: rgba(120,160,255,.35); }
+/* Form fields, drawn by pdf.js as inputs over the page (a subset of pdf.js's own annotationLayer rules). */
+.pdf-page .annotationLayer { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; transform-origin: 0 0; color-scheme: only light; }
+.pdf-page .annotationLayer section { position: absolute; text-align: initial; pointer-events: auto; box-sizing: border-box; transform-origin: 0 0; }
+.pdf-page .annotationLayer :is(.textWidgetAnnotation :is(input, textarea), .choiceWidgetAnnotation select, .buttonWidgetAnnotation:is(.checkBox, .radioButton) input) {
+  background: rgba(0,54,255,.08); border: 1px solid transparent; box-sizing: border-box; font: calc(9px * var(--scale-factor)) sans-serif; color: #0A0A0A; height: 100%; width: 100%; margin: 0; vertical-align: top; accent-color: #0A0A0A; }
+.pdf-page .annotationLayer .textWidgetAnnotation textarea { resize: none; }
+.pdf-page .annotationLayer :is(input, textarea, select):hover { border-color: #666666; }
+.pdf-page .annotationLayer :is(input, textarea, select):focus { background: none; border-color: #0A0A0A; outline: none; }
+.pdf-page .annotationLayer .buttonWidgetAnnotation.radioButton input { border-radius: 50%; }
+.pdf-page .annotationLayer :is(input, textarea, select)[disabled] { background: none; cursor: not-allowed; }
+.pdf-page .annotationLayer .hasOwnCanvas:not(.sandboxModified) :is(input, textarea) { display: none; }
+.placing .pdf-page .annotationLayer section { pointer-events: none; }
 body:has(.desk.current .viewer.pdf):not(.pinned):not(.side-shown) #visor { max-width: max(120px, calc(100vw - 2 * var(--pdf-tools-w, 340px))); }
 body:has(.desk.current .viewer.frame) #visor { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .milkdown img[src^="/__embed/"] { max-width: 100%; }

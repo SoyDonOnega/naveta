@@ -5,9 +5,10 @@
 // near the screen; their text can be selected and copied.
 //
 // Shapes and signatures first float over the page: they can be moved,
-// deleted (Delete) or undone (Cmd+Z). Nothing touches the file until Save,
-// which writes them into the PDF with pdf-lib (fixed, as in Preview) after the
-// server keeps a copy of the original.
+// deleted (Delete) or undone (Cmd+Z). The fields of a fillable PDF are drawn by
+// pdf.js as real inputs. Nothing touches the file until Save: pdf.js writes the
+// field values (the fields stay fields), then pdf-lib draws the marks in (fixed,
+// as in Preview), after the server keeps a copy of the original.
 
 const INK = { black: [0.04, 0.04, 0.04], blue: [0.12, 0.3, 0.78], red: [0.78, 0.16, 0.16] }
 const css = c => `rgb(${INK[c].map(v => Math.round(v * 255)).join(',')})`
@@ -20,6 +21,8 @@ const signatures = () => {
   return JSON.parse(localStorage.getItem(SIGN_KEY) ?? '[]')
 }
 const keepSignatures = list => localStorage.setItem(SIGN_KEY, JSON.stringify(list))
+// pdf.js asks a link service for links and actions; form fields only need it to exist.
+const noLinks = { addLinkAttributes() {}, getAnchorUrl: () => '#', getDestinationHash: () => '#', executeNamedAction() {}, executeSetOCGState() {}, goToDestination() {}, goToPage() {}, navigateTo() {}, eventBus: null }
 const sigPath = sig => sig.strokes.map(st => `M${st.map(p => p.join(' ')).join(' L')}`).join(' ')
 
 // Returns pdf.js's loading task; destroying it frees the document.
@@ -115,7 +118,7 @@ export async function showPdf(box, src, desk) {
     }),
   )
   tColor.firstChild.style.background = css(color)
-  const tSave = button('Save', 'Write the shapes and signatures into the PDF', () => saveAll())
+  const tSave = button('Save', 'Write the fields, shapes and signatures into the PDF', () => saveAll())
   tSave.className = 'pdf-save'
   tSave.hidden = true
   const sep = () => el('span', 'pdf-sep')
@@ -175,12 +178,22 @@ export async function showPdf(box, src, desk) {
     const dpr = window.devicePixelRatio || 1
     canvas.width = Math.floor(vp.width * dpr)
     canvas.height = Math.floor(vp.height * dpr)
-    await page.render({ canvas, viewport: vp, transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0] }).promise
+    // Fields are drawn as inputs on their own layer, not painted into the canvas.
+    await page.render({ canvas, viewport: vp, transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0], annotationMode: pdfjs.AnnotationMode.ENABLE_FORMS }).promise
+    const widgets = (await page.getAnnotations({ intent: 'display' })).filter(a => a.subtype === 'Widget')
     if (drawn.get(n) !== k) return // zoomed again meanwhile
     const text = el('div', 'textLayer')
-    slot.replaceChildren(canvas, text, slot.marks)
+    const fields = el('div', 'annotationLayer')
+    const focused = slot.contains(document.activeElement) ? document.activeElement.dataset.elementId : null
+    slot.replaceChildren(canvas, text, fields, slot.marks)
     slot.style.setProperty('--scale-factor', k)
     paint(n)
+    if (widgets.length) {
+      // Values live in the document's storage, so a redraw at another zoom keeps them.
+      await new pdfjs.AnnotationLayer({ div: fields, page, viewport: vp.clone({ dontFlip: true }), linkService: noLinks, annotationStorage: doc.annotationStorage })
+        .render({ annotations: widgets, renderForms: true, enableAnnotationEditing: false })
+      if (focused) fields.querySelector(`[data-element-id="${focused}"]`)?.focus({ preventScroll: true })
+    }
     await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render()
   }
   const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && draw(e.target)), { root: pages, rootMargin: '800px 0px' })
@@ -222,6 +235,7 @@ export async function showPdf(box, src, desk) {
 
   // --- marks: shapes and signatures ------------------------------------------
   const items = []
+  const filled = new Set() // ids of the fields the user changed
   let tool = null
   let selected = null
   const HINTS = { shape: 'Drag on the page · Esc to stop', sign: 'Click where the signature goes · Esc to stop' }
@@ -234,9 +248,17 @@ export async function showPdf(box, src, desk) {
     box.dataset.tool = tool ?? ''
   }
   const changed = () => {
-    tSave.hidden = items.length === 0
-    tSave.textContent = items.length ? `Save (${items.length})` : 'Save'
+    const n = items.length + filled.size
+    tSave.hidden = n === 0
+    tSave.textContent = n ? `Save (${n})` : 'Save'
   }
+  // Only what the user does counts: pdf.js also writes to the storage while it draws.
+  const onField = ev => {
+    const id = ev.target.closest?.('.annotationLayer [data-element-id]')?.dataset.elementId
+    if (id) (filled.add(id), changed())
+  }
+  pages.addEventListener('input', onField)
+  pages.addEventListener('change', onField)
   const select = it => {
     selected = it
     for (const s of slots) s.marks.querySelectorAll('.sel').forEach(e => e.classList.remove('sel'))
@@ -361,7 +383,7 @@ export async function showPdf(box, src, desk) {
   const onKey = ev => {
     if (!box.isConnected) return void document.removeEventListener('keydown', onKey, true)
     if (!box.closest('.desk')?.classList.contains('current')) return
-    if (ev.target.closest?.('input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]')) return
+    if (ev.target.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return
     if (ev.key === 'Escape' && (tool || selected || !menu.hidden)) return void (pick(null), select(null))
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && selected) return void (ev.preventDefault(), remove(selected))
     if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !ev.shiftKey && items.length) {
@@ -417,46 +439,54 @@ export async function showPdf(box, src, desk) {
     }
   }
 
-  // Save: write every mark into the PDF, fixed, then show the saved file.
+  // Save: pdf.js writes the fields, pdf-lib draws every mark in, fixed; then
+  // show the saved file.
   async function saveAll() {
-    if (!items.length) return
+    if (!items.length && !filled.size) return
     tSave.disabled = true
     tSave.textContent = 'Saving…'
+    pages.inert = true // what is typed now would not be in the saved file
     try {
-      const { PDFDocument, rgb } = await import('@cantoo/pdf-lib')
-      const pdf = await PDFDocument.load(await (await fetch(src)).arrayBuffer())
-      for (const it of items) {
-        const page = pdf.getPage(it.page - 1)
-        const crop = page.getCropBox()
-        const X = x => crop.x + x
-        const Y = y => crop.y + crop.height - y
-        const ink = rgb(...INK[it.color])
-        if (it.type === 'sign') {
-          page.drawSvgPath(sigPath(it.sig), { x: X(it.x), y: Y(it.y), scale: it.w / it.sig.w, borderColor: ink, borderWidth: 2.2, borderLineCap: 1 })
-        } else if (it.type === 'rect') {
-          page.drawRectangle({ x: X(Math.min(it.x1, it.x2)), y: Y(Math.max(it.y1, it.y2)), width: Math.abs(it.x2 - it.x1), height: Math.abs(it.y2 - it.y1), borderColor: ink, borderWidth: 1.5 })
-        } else if (it.type === 'oval') {
-          page.drawEllipse({ x: X((it.x1 + it.x2) / 2), y: Y((it.y1 + it.y2) / 2), xScale: Math.abs(it.x2 - it.x1) / 2, yScale: Math.abs(it.y2 - it.y1) / 2, borderColor: ink, borderWidth: 1.5 })
-        } else {
-          const lines = [[it.x1, it.y1, it.x2, it.y2]]
-          if (it.type === 'arrow') for (const [a, b] of arrowHead(it)) lines.push([it.x2, it.y2, a, b])
-          for (const [a, b, c, e] of lines) page.drawLine({ start: { x: X(a), y: Y(b) }, end: { x: X(c), y: Y(e) }, thickness: 1.5, color: ink, lineCap: 1 })
-        }
-      }
-      const bytes = await pdf.save()
+      let bytes = filled.size ? await doc.saveDocument() : await (await fetch(src)).arrayBuffer()
+      if (items.length) bytes = await drawMarks(bytes)
       const r = await fetch(`/api/pdf?path=${encodeURIComponent(path)}&mtimeMs=${desk.mtimeMs}`, { method: 'PUT', headers: { 'content-type': 'application/pdf' }, body: bytes })
       const j = await r.json()
       if (r.status === 409) throw new Error('This PDF changed on disk since you opened it. Nothing was saved.')
       if (!r.ok) throw new Error(j.error ?? 'could not save')
       items.splice(0)
+      filled.clear()
       desk.mtimeMs = j.mtimeMs
       keepView.set(path, { zoom, ratio: pages.scrollTop / Math.max(1, pages.scrollHeight) })
       desk.view(path)
     } catch (err) {
       desk.banner(`Could not save the PDF: ${err.message}`)
       tSave.disabled = false
+      pages.inert = false
       changed()
     }
+  }
+  async function drawMarks(bytes) {
+    const { PDFDocument, rgb } = await import('@cantoo/pdf-lib')
+    const pdf = await PDFDocument.load(bytes)
+    for (const it of items) {
+      const page = pdf.getPage(it.page - 1)
+      const crop = page.getCropBox()
+      const X = x => crop.x + x
+      const Y = y => crop.y + crop.height - y
+      const ink = rgb(...INK[it.color])
+      if (it.type === 'sign') {
+        page.drawSvgPath(sigPath(it.sig), { x: X(it.x), y: Y(it.y), scale: it.w / it.sig.w, borderColor: ink, borderWidth: 2.2, borderLineCap: 1 })
+      } else if (it.type === 'rect') {
+        page.drawRectangle({ x: X(Math.min(it.x1, it.x2)), y: Y(Math.max(it.y1, it.y2)), width: Math.abs(it.x2 - it.x1), height: Math.abs(it.y2 - it.y1), borderColor: ink, borderWidth: 1.5 })
+      } else if (it.type === 'oval') {
+        page.drawEllipse({ x: X((it.x1 + it.x2) / 2), y: Y((it.y1 + it.y2) / 2), xScale: Math.abs(it.x2 - it.x1) / 2, yScale: Math.abs(it.y2 - it.y1) / 2, borderColor: ink, borderWidth: 1.5 })
+      } else {
+        const lines = [[it.x1, it.y1, it.x2, it.y2]]
+        if (it.type === 'arrow') for (const [a, b] of arrowHead(it)) lines.push([it.x2, it.y2, a, b])
+        for (const [a, b, c, e] of lines) page.drawLine({ start: { x: X(a), y: Y(b) }, end: { x: X(c), y: Y(e) }, thickness: 1.5, color: ink, lineCap: 1 })
+      }
+    }
+    return pdf.save()
   }
   // Print: every page drawn sharp as an image, one per sheet at the page's own
   // size; the rest of Naveta is hidden while the print dialog is open.
@@ -476,7 +506,7 @@ export async function showPdf(box, src, desk) {
         const g = c.getContext('2d')
         g.fillStyle = '#fff'
         g.fillRect(0, 0, c.width, c.height)
-        await page.render({ canvas: c, viewport: vp }).promise
+        await page.render({ canvas: c, viewport: vp, annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE }).promise
         const url = URL.createObjectURL(await new Promise(ok => c.toBlob(ok, 'image/png')))
         urls.push(url)
         const img = new Image()
