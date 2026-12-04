@@ -9,6 +9,8 @@
 //        reuses the one that already opens it, or makes a new one (its own
 //        config in instances/, the next free port, and a `naveta <Name>` entry
 //        in <dir>/.claude/launch.json for Claude Code's browser pane)
+//   node scripts/root.js --desks all|vaults <folder>        which subfolders are desks:
+//        every one, or only the Obsidian vaults when there are any (default)
 //
 // The search looks at the folder the agent is in (--from), your home folder
 // and cloud folders (Google Drive, OneDrive, Dropbox, iCloud), a few levels
@@ -31,15 +33,38 @@ const nameOf = p => (resolve(p) === ICLOUD ? 'iCloud' : basename(p))
 const readJson = p => readFile(p, 'utf8').then(JSON.parse, () => null)
 
 // What a folder would show: its vaults, or itself when it is one vault.
-async function desksIn(root) {
+async function desksIn(root, all = false) {
   if (await isDir(join(root, '.obsidian'))) return [basename(root)]
   const entries = await readdir(root, { withFileTypes: true }).catch(() => [])
   const dirs = entries.filter(e => e.isDirectory() && !e.name.startsWith('.') && !SKIP.has(e.name)).map(e => e.name)
   const vaults = []
   for (const d of dirs) if (await isDir(join(root, d, '.obsidian'))) vaults.push(d)
-  if (vaults.length) return vaults
+  if (vaults.length && !all) return vaults
+  if (vaults.length) return dirs
   if (entries.some(e => e.isFile() && e.name.toLowerCase().endsWith('.md')) || !dirs.length) return [basename(root)]
   return dirs
+}
+
+// Which subfolders of an open folder are desks, saved in its Naveta's config.
+if (flag('--desks')) {
+  const mode = flag('--desks')
+  const root = expand(argv[argv.indexOf('--desks') + 2] ?? '')
+  if (!['all', 'vaults'].includes(mode)) {
+    console.error('Use --desks all or --desks vaults')
+    process.exit(1)
+  }
+  const files = [MAIN, ...(await readdir(INSTANCES).catch(() => [])).filter(f => f.endsWith('.json')).map(f => join(INSTANCES, f))]
+  for (const file of files) {
+    const c = await readJson(file)
+    if (!c?.root || expand(c.root) !== root) continue
+    if (mode === 'all') c.desks = 'all'
+    else delete c.desks
+    await writeFile(file, `${JSON.stringify(c, null, 2)}\n`)
+    console.log(JSON.stringify({ config: file, desks: await desksIn(root, mode === 'all') }, null, 2))
+    process.exit(0)
+  }
+  console.error(`No Naveta opens ${root}: open it first with --open`)
+  process.exit(1)
 }
 
 if (flag('--open')) {
@@ -84,7 +109,7 @@ if (flag('--open')) {
     await writeFile(launchPath, `${JSON.stringify(launch, null, 2)}\n`)
   }
   const start = hit.file === MAIN ? `node ${join(HERE, 'server.js')}` : `node ${join(HERE, 'server.js')} --config ${hit.file}`
-  console.log(JSON.stringify({ name, root, port: Number(hit.config.port), created, entry, start, config: hit.file, desks: await desksIn(root) }, null, 2))
+  console.log(JSON.stringify({ name, root, port: Number(hit.config.port), created, entry, start, config: hit.file, desks: await desksIn(root, hit.config.desks === 'all') }, null, 2))
   process.exit(0)
 }
 

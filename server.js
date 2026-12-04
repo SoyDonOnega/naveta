@@ -58,8 +58,10 @@ async function vaultNames() {
     .filter(e => e.isDirectory() && !e.name.startsWith('.') && !SKIP.has(e.name))
     .map(e => e.name)
     .sort((a, b) => a.localeCompare(b))
+  // "desks": "all" makes every subfolder a desk, vault or not; the default
+  // ("vaults") shows only the Obsidian vaults when there are any.
   const vaults = []
-  for (const d of dirs) if (await isObsidian(d)) vaults.push(d)
+  if (config.desks !== 'all') for (const d of dirs) if (await isObsidian(d)) vaults.push(d)
   const found = vaults.length > 0 ? vaults : dirs
   return [...listed.filter(v => dirs.includes(v)), ...found.filter(v => !listed.includes(v))]
 }

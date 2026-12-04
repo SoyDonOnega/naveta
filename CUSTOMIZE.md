@@ -8,7 +8,7 @@ Read it before you change anything. Never change a note in the person's vaults t
 
 | Change | File | Takes effect |
 |---|---|---|
-| Name shown, colours, font, text size, line spacing, bar shape, order of the vaults, trash folder | `naveta.config.json` | restart the server |
+| Name shown, colours, font, text size, line spacing, bar shape, order of the vaults, which folders are desks, tab title, trash folder | `naveta.config.json` (or that Naveta's file in `instances/`) | restart the server |
 | Extra styles | `custom/custom.css` | reload the page |
 | Extra behaviour (effects, companions, shortcuts) | `custom/custom.js` | reload the page |
 
@@ -23,6 +23,7 @@ To restart: stop the server process and start `node server.js` again (in Claude 
   "root": "/Users/you/Notes",
   "port": 4321,
   "trash": "/Users/you/Notes/Trash ({date})",
+  "desks": "vaults",
   "vaults": [
     "Work",
     { "name": "Journal", "label": "Diary", "preset": "rounded", "shape": "pill", "visor": "#E0A75E" }
@@ -47,6 +48,9 @@ To restart: stop the server process and start `node server.js` again (in Claude 
 | `size`, `leading` | text size (`"16px"`) and line height (`"1.7"`) |
 | `radius`, `texture` | corner radius; a CSS background layered under the page |
 
+- `desks` (optional): which subfolders of `root` are desks. `"vaults"` (default): only the Obsidian vaults when there are any, otherwise every subfolder. `"all"`: every subfolder, vault or not. Set it with `node scripts/root.js --desks all <root>` (or `--desks vaults`), then restart that Naveta. Big folders (Downloads, Desktop) make it start slower.
+- `name` (optional): the tab title; by default the root folder's name.
+- Each extra Naveta opened with `/naveta <folder>` has its own file in `instances/`, with the same keys.
 - `trash` (optional): one folder for everything moved to trash; `{date}` becomes today's date. Without it each vault uses its own `.trash`.
 
 ## custom/custom.js

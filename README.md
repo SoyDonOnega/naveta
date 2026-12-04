@@ -146,6 +146,8 @@ Without questions: `npm run setup -- --root ~/Notes --project ~/Notes --yes`
 
 Each folder you open is its own Naveta, on its own port, in its own browser tab. The tab always carries the folder's name, so with a work vault on Google Drive and a diary on iCloud you see *Work* and *Diario* side by side and each stays where it is. Open another one with `/naveta <folder>`; the ones already open keep running. Vaults opened this way start with the plain look.
 
+In a folder that holds vaults, only the vaults are desks; other folders next to them do not show. To make every subfolder a desk, ask *"show all the folders in iCloud"* (or set `"desks": "all"` in that Naveta's config).
+
 Where notes usually live on a Mac:
 
 | Where | Folder |
