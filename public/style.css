@@ -126,16 +126,14 @@ body.pinned #visor, body.side-shown #visor { left: calc(50% + var(--side-w) / 2)
 #visor[data-shape="rounded"] { border-radius: 8px; }
 #visor[data-shape="pill"] { border-radius: 999px; padding: 6px 16px; }
 #visor[data-shape="ticket"] { border-radius: 4px; -webkit-mask: radial-gradient(circle 6px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; padding: 6px 18px; }
-#visor .vw { display: inline-grid; justify-items: center; align-items: center; height: 18px; overflow: hidden; flex: none; cursor: pointer; }
+#visor .vw { display: inline-grid; justify-items: center; align-items: center; height: 18px; overflow: hidden; flex: none; }
 /* all names share one grid cell, so the box always fits the name; the negative
    margin cancels the letter-spacing after the last letter, which keeps it centred */
 #visor .v { grid-area: 1 / 1; color: var(--t); font: 600 11px/18px var(--vf); letter-spacing: .1em; margin-right: -.1em; text-transform: uppercase; white-space: nowrap;
   transition: transform .35s cubic-bezier(.3,1.2,.5,1), opacity .3s, color .3s; }
-#visor .f { cursor: pointer; color: #8A8A8A; }
-#visor .f:hover { color: #EDEDED; }
+#visor .f { color: #8A8A8A; }
 #visor .n { color: #CFCFCF; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #visor [hidden] { display: none; }
-#visor button { padding: 0; margin: 0; border: 0; background: none; font: inherit; line-height: 18px; }
 
 /* room for the visor above the page */
 .desk .milkdown .ProseMirror { padding-top: 84px !important; }

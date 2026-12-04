@@ -44,6 +44,6 @@ In two or three lines, starting with `/naveta` (open it), `/naveta <folder>` (us
 - move the pointer to the left edge for the sidebar;
 - type on the page and it saves itself; `+ Note`, `+ Folder` and a right click create, rename and move to trash;
 - `[[links]]` open the linked note; `Cmd+Option+K` finds any note, `Cmd+Option+N` and `Cmd+Option+F` create a note or folder;
-- the bar at the top shows `VAULT / folder / note`; click it for the sidebar;
+- the bar at the top shows `VAULT / folder / note`;
 
 Then tell them there is no settings screen: they change the look by asking you, and you follow `~/naveta/CUSTOMIZE.md`. Mention two things to try: `/naveta style each desk from what is in it`, and the reference looks in `docs/looks/` (retro, anime, from your notes).

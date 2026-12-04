@@ -1094,14 +1094,12 @@ function show(i, dir = 0, animate = true) {
 }
 
 // --- the path bar: centred at the top, always above the page. It reads
-// VAULT / folder / note. The vault part slides in from the side you moved to;
-// click the vault or the folder to show the sidebar. The look of each desk is
+// VAULT / folder / note. The vault part slides in from the side you moved to.
+// It only shows where you are; the sidebar opens from the left edge. The look of each desk is
 // set in naveta.config.json: ask Claude to change it (see CUSTOMIZE.md).
 function buildVisor() {
   const v = $('visor')
-  v.innerHTML = '<button class="vw" title="Show the sidebar"></button><span class="sep s1">/</span><button class="f" title="Show the sidebar"></button><span class="sep s2">/</span><span class="n"></span>'
-  v.querySelector('.vw').onclick = () => (desks[active].el.classList.add('side-open'), document.body.classList.add('side-shown'))
-  v.querySelector('.f').onclick = () => (desks[active].el.classList.add('side-open'), document.body.classList.add('side-shown'))
+  v.innerHTML = '<span class="vw"></span><span class="sep s1">/</span><span class="f"></span><span class="sep s2">/</span><span class="n"></span>'
   updatePath(0)
 }
 function styleVisor(d) {

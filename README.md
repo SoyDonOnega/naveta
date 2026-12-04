@@ -25,7 +25,7 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 ## What it does
 
 - **One desk per vault, in a circle.** Swipe sideways with two fingers; past the last desk comes the first. Each desk keeps its own open notes and sidebar.
-- **A path bar on top.** `VAULT / folder / note`, centred and always above the page. The vault name slides in from the side you moved to; click it or the folder to open the sidebar.
+- **A path bar on top.** `VAULT / folder / note`, centred and always above the page. The vault name slides in from the side you moved to.
 - **Edit in place.** Notes open formatted; you type on the formatted text and use `/` for blocks (see *What a note can hold* below). Changes save themselves about a second after you stop typing. Pages scroll only down: tables and code wrap to the page width.
 - **Tabs.** Each desk keeps several notes open in a strip under the top bar. `Cmd`-click a note or a link, or choose *Open in new tab*; `Cmd+Option+←/→` moves between tabs, `Cmd+Option+W` closes one. Tabs are remembered per desk.
 - **Two notes side by side.** *Open to the right* splits the desk: the second note has its own editor, saves and syncs like the first, and its links open on that side. The × in its corner closes it.
@@ -70,7 +70,7 @@ The demo has a note that shows each one under its own name, **Work / Formatting*
 
 ## The sidebar
 
-It stays out of the way until you need it: move the pointer to the left edge of the page (or click the vault or folder name in the path bar) and it slides in; move away and it hides. It stays open while one of its menus or dialogs is up.
+It stays out of the way until you need it: move the pointer to the left edge of the page and it slides in; move away and it hides. It stays open while one of its menus or dialogs is up.
 
 - **Search**, at the top, filters the notes and files of this vault by name or folder as you type. `Cmd+Option+K` searches every vault instead.
 - **+ Note** and **+ Folder** create one in the folder of the note you are on (`Cmd+Option+N`, `Cmd+Option+F`).
