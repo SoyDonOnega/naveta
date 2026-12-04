@@ -314,6 +314,26 @@ function themeFor(index, settings) {
   return { preset, ...PRESETS[preset], ...Object.fromEntries(Object.entries(settings).filter(([k]) => k in PRESETS.serif)) }
 }
 
+// A cell's text, one line per paragraph or line break. Not innerText: that is
+// empty while the desk is hidden (visibility: hidden), so a desk fitted in the
+// background measured every column as empty.
+function cellText(cell) {
+  let out = ''
+  const walk = n => {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) out += c.data
+      else if (c.nodeName === 'BR') out += '\n'
+      else if (c.nodeType === 1) {
+        const block = /^(P|DIV|LI|UL|OL|H[1-6])$/.test(c.nodeName)
+        if (block && out && !out.endsWith('\n')) out += '\n'
+        walk(c)
+      }
+    }
+  }
+  walk(cell)
+  return out.trim()
+}
+
 class Desk {
   constructor(index, vault, settings = {}) {
     Object.assign(this, { index, vault: vault.name, node: vault, path: null, crepe: null, timer: null, back: [], fwd: [], tabs: [], cur: 0, scrolls: {} })
@@ -935,10 +955,11 @@ class Desk {
           // cs.font can be empty (a font-variant the shorthand cannot express): build it.
           ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
           pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2
-          for (const line of cell.innerText.split('\n')) natural = Math.max(natural, ctx.measureText(line).width + pad)
-          total += ctx.measureText(cell.innerText).width
+          const text = cellText(cell)
+          for (const line of text.split('\n')) natural = Math.max(natural, ctx.measureText(line).width + pad)
+          total += ctx.measureText(text).width
           // Words, dates and figures stay whole; long links, paths and code wrap.
-          for (const w of cell.innerText.split(/\s+/)) {
+          for (const w of text.split(/\s+/)) {
             const plain = /^[\p{L}'’]+[.,;:!?)]*$/u.test(w)
             const x = ctx.measureText(w).width
             word = Math.max(word, (plain || x <= 100 ? x : 70) + pad)
@@ -962,7 +983,7 @@ class Desk {
         rules.push(`${T} td, ${T} th { padding-left: 6px !important; padding-right: 6px !important; }`)
       }
       if (sum(words) > avail) {
-        const head = [...(rows[0]?.cells ?? [])].map(c => c.innerText.trim())
+        const head = [...(rows[0]?.cells ?? [])].map(c => cellText(c).trim())
         rules.push(`${T}, ${T} tbody, ${T} tr, ${T} td { display: block !important; width: 100% !important; min-width: 0 !important; }`)
         rules.push(`${T} tr:has(> th) { display: none !important; }`)
         rules.push(`${T} tr { border-top: 1px solid var(--line); padding: 6px 0 8px; }`)
@@ -971,6 +992,23 @@ class Desk {
           if (h) rules.push(`${T} td:nth-child(${j + 1})::before { content: ${JSON.stringify(h)}; display: block; margin-top: 4px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); }`)
         })
         return
+      }
+      // The column with most text keeps at least 45% of the width (or what it
+      // needs): the others give up room, first with tighter cells, then down
+      // to 60 px each, where their longest words may wrap.
+      const main = ink.indexOf(Math.max(...ink))
+      const target = Math.min(want[main], avail * 0.45)
+      const others = () => sum(words) - words[main]
+      if (cols > 1 && avail - others() < target) {
+        if (pad > TIGHT && !rules.some(r => r.startsWith(`${T} td, ${T} th { padding`))) {
+          for (let j = 0; j < cols; j++) (words[j] -= pad - TIGHT), (want[j] -= pad - TIGHT)
+          rules.push(`${T} td, ${T} th { padding-left: 6px !important; padding-right: 6px !important; }`)
+        }
+        const room = avail - Math.max(words[main], target)
+        if (others() > room) {
+          const f = room / others()
+          for (let j = 0; j < cols; j++) if (j !== main) words[j] = Math.max(60, Math.floor(words[j] * f))
+        }
       }
       // Each column starts at its longest word; the room left goes to the columns
       // with more text, never past what their longest line needs.
