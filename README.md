@@ -12,9 +12,9 @@
 
 *Naveta* is Galician for the drawer of a desk. Each vault becomes a desk. Swipe sideways with two fingers to open the next drawer.
 
-![A note open in Naveta. At the top, the path bar: vault, folder and note. Below, the note: its properties as fields, its title, a line of text, a table (Milestones), a to-do list with one item ticked (Risks), a quote and a link to another note](docs/desk.jpg)
+![Claude Code on the left and Naveta on the right, both on the same note. Claude Code adds a risk to the launch plan and answers what is still open. Naveta shows the note as a page: its properties, the Milestones table and the Risks to-do list with the new risk at the end](docs/agent.jpg)
 
-*Above: a title, a table, a to-do list, a quote and a link, all in one note and all editable where they are.*
+*Claude Code and Naveta on the same file, `Launch Plan.md`. The agent writes the Markdown and the page shows it formatted.*
 
 Naveta works on your folders themselves, not on a copy: the same `.md` files and the same structure, with the usual vault syntax (`[[links]]`, `![[embeds]]`, callouts, frontmatter). Obsidian, if you use it, can stay open on the same vault while you write here. Each sees the other's changes. Vaults can live on your Mac, iCloud, OneDrive or Google Drive. A plain folder of Markdown works too. Naveta never deletes anything.
 
@@ -32,29 +32,32 @@ Open `http://127.0.0.1:4399` and swipe. The demo has four small vaults (Work, Id
 
 ## What it does
 
-- **One desk per vault, in a circle.** Swipe sideways with two fingers. Past the last desk comes the first. Each desk keeps its own open notes and sidebar.
-- **A path bar on top.** `VAULT / folder / note`, centred and always above the page. The vault name slides in from the side you moved to.
-- **Edit in place.** Notes open formatted. You type on the formatted text and use `/` for blocks (see *What a note can hold* below). Changes save themselves about a second after you stop typing. Pages scroll only down: tables and code wrap to the page width.
-- **Tabs.** Each desk keeps several notes open in a strip under the top bar. `Cmd`-click a note or a link or choose *Open in new tab*. `Cmd+Option+←/→` moves between tabs and `Cmd+Option+W` closes one. Tabs are remembered per desk.
-- **Two notes side by side.** *Open to the right* splits the desk: the second note has its own editor and saves and syncs like the first. Its links open on that side. The × in its corner closes it.
-- **Properties as fields.** The block of data at the top of a note (`status:`, `date:`, `tags:` …) shows as fields above the text: text, numbers, checkboxes, dates and lists. `+ Property` adds one, the × beside it removes it. An edit changes only that property's lines in the file. A block with nested values, multi-line text or comments shows as its own text, edited as text.
-- **CSV files as tables.** A `.csv` opens as a table with its first row as the header. Type in a cell, add or remove rows and columns. It saves itself and keeps the file's delimiter, quotes and line endings, so only what you typed changes.
-- **Obsidian bases.** A `.base` file opens as a table of the notes it picks, one tab per view, sorted as the base says. Click a row to open the note. Read only: Obsidian edits bases. What Naveta cannot read (some filters and formulas, views that are not tables) is named above the table. No note is hidden.
-- **Paste or drop images.** An image pasted into a note, or dragged onto it from Finder, is saved in the vault's attachments folder (Obsidian's own setting, else the top of the vault) and embedded between the blocks where it went, as `![[name]]`.
-- **Images, PDFs and pages.** They sit in the sidebar next to your notes and open in place: images as images, PDFs in Naveta's viewer, where you can fill in a form's fields, add shapes and drawn signatures (kept to reuse) and save them into the file (fields stay fields, a signature is not a digital certificate signature and marks cannot be changed after Save) and HTML pages running in a sandbox that cannot reach your files.
-- **Vault syntax.** `> [!tip]` callouts show as boxes, `![[embeds]]` show the image, the note (or the part under `#heading`), the PDF or the page right below the link. The file keeps its text exactly as it was written. Renaming or moving a note, file or folder updates the `[[links]]` to it in the other notes of the vault.
-- **Create and organise.** Everything about notes, files and folders happens in the sidebar (see *The sidebar* below).
-- **Navigate.** `[[wiki links]]` open the linked note, on its own desk if it lives in another vault. `Cmd+Option+K` finds any note in any vault by name. `Cmd+Option+S` searches inside the notes of every vault (case and accents do not matter) and opens the note at the line found.
-- **Always live.** The server watches your folders and tells the page the moment something changes. The page also checks its open notes every 1.5 s: a note changed in Obsidian, on your phone or by your agent reloads on its own. New or moved notes show up in the sidebar and a new vault in the folder becomes a new desk, plain until you give it a look. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
-- **With or without Obsidian.** On an Obsidian vault both work on the same files at the same time. Obsidian keeps its links, graph and history. Without Obsidian everything still works on plain folders.
-- **Careful with your files.** Saving rewrites only the blocks you edited. Every other block goes back byte for byte, frontmatter included. Before its first write to a note in a session, the original is copied to your temp folder (`naveta-backups`). A note the editor cannot line up block by block opens read-only.
-- **Local only.** The server listens on 127.0.0.1, works only inside the folders you configure and accepts changes only from its own page, not from other websites.
+### Desks and notes
 
-![A desk split in two: on the left the launch plan (a table and a to-do list), on the right Monday's meeting notes (a numbered list and an embedded chart)](docs/split.jpg)
+Each vault is a desk and the desks sit in a circle. Swipe sideways with two fingers and past the last desk comes the first. A path bar on top shows `VAULT / folder / note`. Each desk keeps its own sidebar and its own tabs: `Cmd`-click a note or a link to open it in a new tab. *Open to the right* puts two notes side by side, each with its own editor.
 
-![A tip callout drawn as a coloured box with its title. Below it, the Risks section of another note embedded under its link](docs/obsidian.jpg)
+`[[wiki links]]` open the linked note, on its own desk if it lives in another vault. `Cmd+Option+K` finds any note in any vault by name. `Cmd+Option+S` searches inside every note and opens it at the line found.
 
-![Cmd+Option+K opens a search box over the page. Typing lau finds the Launch Plan note in the Work vault](docs/search.jpg)
+### Writing
+
+Notes open formatted and you type on the page itself. `/` on an empty line adds a block (see *What a note can hold* below). Changes save about a second after you stop typing. The data at the top of a note (`status:`, `date:`, `tags:` …) shows as fields: text, numbers, checkboxes, dates and lists. An image you paste or drop is saved in the vault's attachments folder and embedded where it went. Obsidian syntax works as it does in Obsidian: callouts, `![[embeds]]` and links that follow a note when you rename or move it.
+
+### Other files
+
+| File | Opens as |
+|---|---|
+| `.csv` | A table you can edit. The file keeps its delimiter, quotes and line endings. |
+| `.pdf` | Naveta's viewer. Fill in a form, add shapes and drawn signatures and save them into the file. A drawn signature is not a digital certificate signature. |
+| `.base` | The notes the base picks, one tab per view. Read only: Obsidian edits bases. What Naveta cannot read is named above the table. |
+| Images and `.html` | Images in place. HTML pages run in a sandbox that cannot reach your files. |
+
+### Your files stay yours
+
+Saving rewrites only the blocks you edited. Every other block goes back byte for byte, frontmatter included. Before the first write to a note in a session, the original is copied to your temp folder (`naveta-backups`). A note the editor cannot line up block by block opens read-only.
+
+Changes made elsewhere show up on their own. A note changed in Obsidian, on your phone or by your agent reloads. New notes appear in the sidebar and a new vault in the folder becomes a new desk. If a note changes on disk while you type in it, nothing is overwritten: a banner asks which version to keep.
+
+The server listens on 127.0.0.1. It works only inside the folders you configure and accepts changes only from its own page.
 
 ## What a note can hold
 
