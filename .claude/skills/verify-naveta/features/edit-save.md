@@ -26,3 +26,4 @@ Preconditions: a fresh run; `Work/Formatting.md` as in `demo/`.
 - The End key only reaches the end of the visual line; use `caretAtEnd`.
 - Saving waits about a second: poll the file, do not sleep.
 - Embedded notes are a second, read-only editor on the page: select the editable one.
+- Leaving a note waits for a save already on the way (`flush` awaits it); before, a slow save landed after the next note opened and that note's first save came back 409. `tests/save-race.spec.js` slows one save down to prove it.

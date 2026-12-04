@@ -1195,15 +1195,28 @@ class Desk {
     this.status('editing')
     this.timer = setTimeout(() => this.save(), 900)
   }
+  // Before leaving a file: its pending save is sent, and one already on the
+  // way is waited for, so it cannot land after the next file is open.
   async flush() {
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null
       await this.save()
     }
+    await this.inflight?.catch(() => {}) // its own failure was already shown
   }
   async save() {
     this.timer = null
+    const run = this.write()
+    this.inflight = run
+    try {
+      await run
+    } finally {
+      if (this.inflight === run) this.inflight = null
+    }
+  }
+  async write() {
+    const path = this.path
     const cur = this.current()
     if (cur === null || cur.text === this.saved) return this.status('')
     const { text, body, now } = cur
@@ -1215,6 +1228,7 @@ class Desk {
       body: JSON.stringify({ path: this.path, text, mtimeMs: this.mtimeMs }),
     })
     const j = await r.json().finally(() => (this.saving = false))
+    if (this.path !== path) return // another file is open now: nothing here is about it
     if (r.status === 409) {
       this.status('not saved')
       this.banner('This note changed on disk since you opened it. Your edits are not saved.', [

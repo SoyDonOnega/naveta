@@ -4,6 +4,10 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- Leaving a note while its save is still on the way no longer spoils the next note: Naveta waits for that save, which could otherwise land after the next note opened and refuse its first save as "changed on disk".
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
