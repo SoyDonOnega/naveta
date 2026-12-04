@@ -888,7 +888,8 @@ class Desk {
       box.append(img)
     } else {
       const frame = document.createElement('iframe')
-      frame.src = src
+      // PDFs without the browser's own toolbar: the path bar is the header.
+      frame.src = /\.pdf$/i.test(path) ? `${src}#toolbar=0&navpanes=0` : src
       frame.title = title(path)
       if (!/\.pdf$/i.test(path)) frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms')
       box.classList.add('frame')

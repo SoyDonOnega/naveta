@@ -17,6 +17,7 @@ import { join, dirname, basename, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline/promises'
 import { execSync } from 'node:child_process'
+import { createServer as createNetServer } from 'node:net'
 
 const HERE = resolve(dirname(new URL(import.meta.url).pathname), '..')
 const args = Object.fromEntries(
@@ -70,7 +71,15 @@ const order = await ask('Order of the desks, comma separated', vaults.join(', ')
 vaults = String(order).split(',').map(v => v.trim()).filter(v => vaults.includes(v))
 
 // 2. Config.
-const port = Number(args.port ?? (await ask('Port', '4321')))
+// A port is free when nothing listens on it on this machine.
+const portFree = port => new Promise(ok => {
+  const s = createNetServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true)))
+  s.listen(port, '127.0.0.1')
+})
+let firstFree = 4321
+while (!(await portFree(firstFree))) firstFree++
+const port = Number(args.port ?? (await ask('Port', String(firstFree))))
+if (!(await portFree(port))) console.log(`Port ${port} is in use now: Naveta will not start there until it is free.`)
 const configPath = join(HERE, 'naveta.config.json')
 const previous = JSON.parse(await readFile(configPath, 'utf8').catch(() => '{}'))
 const keep = Object.fromEntries((previous.vaults ?? []).filter(v => typeof v === 'object').map(v => [v.name, v]))

@@ -2,7 +2,7 @@
 // It reads and writes only inside the configured vaults, never deletes: a file
 // or folder sent to the trash is moved to the trash folder.
 import { createServer } from 'node:http'
-import { readFile, writeFile, stat, readdir, realpath, mkdir, copyFile, rename } from 'node:fs/promises'
+import { readFile, writeFile, stat, readdir, realpath, mkdir, copyFile, rename, chmod } from 'node:fs/promises'
 import { watch, createReadStream } from 'node:fs'
 import { brotliCompressSync, constants as Z } from 'node:zlib'
 import { join, extname, basename, dirname, sep, isAbsolute, resolve } from 'node:path'
@@ -200,6 +200,17 @@ async function backupOnce(real) {
   backedUp.add(real)
 }
 
+// Writes a note so it is never left half written: the text goes to a hidden
+// file next to it, then takes the note's place in one step. A crash leaves the
+// old note or the new one, never a piece. The hidden file never shows (names
+// starting with "." are skipped) and the next save reuses it.
+async function writeNote(real, text) {
+  const tmp = join(dirname(real), `.${basename(real)}.naveta-tmp`)
+  await writeFile(tmp, text, 'utf8')
+  await chmod(tmp, (await stat(real)).mode).catch(() => {})
+  await rename(tmp, real)
+}
+
 // After a rename or move, point the [[links]] and ![[embeds]] in the vault's
 // notes at the new place, as Obsidian does: links by path follow the new path,
 // links by name follow the new name when that name was not used twice. The
@@ -252,7 +263,7 @@ async function relink(from, to) {
     })
     if (next !== text) {
       await backupOnce(real)
-      await writeFile(real, next, 'utf8')
+      await writeNote(real, next)
       count++
     }
   }
@@ -385,7 +396,8 @@ createServer(async (req, res) => {
     if (url.pathname === '/api/config' && req.method === 'GET') {
       const vaults = []
       for (const name of VAULTS) vaults.push({ ...settingsOf(name), name, obsidian: await isObsidian(name) })
-      return send(res, 200, { name: NAME, vaults })
+      // folder and config say which Naveta this is, so an agent never reuses another one.
+      return send(res, 200, { name: NAME, vaults, folder: HERE, config: resolve(CONFIG_FILE) })
     }
 
     // What changed: the tree's hash, and the mtime of each open note. `fresh`
@@ -413,7 +425,7 @@ createServer(async (req, res) => {
       if (s.mtimeMs !== mtimeMs) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
       if (typeof text !== 'string') throw new Error('bad text')
       await backupOnce(real)
-      await writeFile(real, text, 'utf8')
+      await writeNote(real, text)
       return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
     }
 
@@ -507,6 +519,12 @@ createServer(async (req, res) => {
   } catch (err) {
     return send(res, 400, { error: String(err.message ?? err) })
   }
-}).listen(PORT, '127.0.0.1', () => {
-  console.log(`naveta on http://127.0.0.1:${PORT}  (${VAULTS.length} vaults)`)
 })
+  .on('error', err => {
+    if (err.code !== 'EADDRINUSE') throw err
+    console.error(`naveta: port ${PORT} is already in use (another Naveta or app). Set another "port" in ${resolve(CONFIG_FILE)}.`)
+    process.exit(1)
+  })
+  .listen(PORT, '127.0.0.1', () => {
+    console.log(`naveta on http://127.0.0.1:${PORT}  (${VAULTS.length} vaults)`)
+  })

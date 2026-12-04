@@ -5,3 +5,5 @@ public/chunks/
 naveta.config.json
 custom/
 instances/
+test-results/
+playwright-report/

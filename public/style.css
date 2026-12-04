@@ -236,7 +236,11 @@ body.split-shown.side-shown #visor, body.split-shown.side-shown #tabs { left: ca
 .tree a.file { color: var(--sub); }
 .viewer { padding: 8px 0 32px; }
 .viewer img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: var(--radius, 6px); }
-.viewer.frame iframe { display: block; width: 100%; height: calc(100vh - 120px); border: 1px solid var(--line); border-radius: var(--radius, 6px); background: #FFFFFF; }
+/* A PDF or page fills the window as one card; the path bar is its header. */
+.viewer.frame { box-sizing: border-box; height: calc(100vh - 16px); margin: 8px; padding: 60px 0 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--radius, 6px); background: var(--side); }
+.viewer.frame iframe { display: block; width: 100%; height: 100%; border: 0; border-top: 1px solid var(--line); background: #FFFFFF; }
+body:has(.desk.current .viewer.frame) #visor { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .milkdown img[src^="/__embed/"] { max-width: 100%; }
 
 /* Obsidian callouts: > [!type] Title, drawn as a box; the marker shows as its type. */

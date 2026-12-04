@@ -199,6 +199,10 @@ Try it on your own vaults with `/naveta style each desk from what is in it`.
 
 Open the browser console on the page and run `await navetaCheck()`. It opens every note in the editor without saving and lists the notes that would not save back byte for byte. Those open read-only.
 
+## Tests
+
+`npm test` runs Naveta on a copy of the demo vaults and checks, in a real browser, that typing in any note changes only what you typed, that undo restores the file and that saves are all or nothing. The first time, install the browser with `npx playwright install chromium`. They also run on GitHub for every push. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Beta: known limits
 
 - The swipe and the hidden sidebar are made for a Mac trackpad.

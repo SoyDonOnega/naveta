@@ -1,0 +1,39 @@
+# Changelog
+
+What changed in each version of Naveta, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Naveta uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, any version may change how things work.
+
+## [Unreleased]
+
+### Added
+
+- Tests: `npm test` runs the real server and editor on a copy of the demo vaults (Playwright, Chromium). They check that typing in any note changes only the typed text, that undo restores the file and that desks, swipe, search and the file API work. They run on GitHub for every push.
+- This changelog.
+
+### Changed
+
+- A save writes to a hidden file next to the note, then puts it in the note's place in one step. A crash leaves the old note or the new one, never a piece. Checked on Google Drive: same file, one more version, no duplicate.
+- `/api/config` says which Naveta answers (`folder`, `config`), and the `/naveta` skill reuses a running Naveta only when it is its own.
+- Setup and `/naveta <folder>` pick a port that is free.
+- A PDF or web page fills the window as one card with the path bar as its header; PDFs open without the browser's own toolbar (zoom with a pinch or Cmd +/−).
+
+### Fixed
+
+- A second Naveta on a port in use stops with a clear message instead of crashing.
+
+## [0.1.1] - 2026-12-04
+
+### Fixed
+
+- The folder arrow in the sidebar stays in line with the folder name when it opens.
+- The cursor where you write takes the colour of the desk.
+- The browser tab shows the Naveta icon.
+
+## [0.1.0] - 2026-12-04
+
+### Added
+
+- First version to try: your vaults as editable pages next to your coding agent, one desk per vault, notes that save byte for byte, `/naveta <folder>` to open another folder in its own tab and looks changed by asking in plain words.
+
+[Unreleased]: https://github.com/SoyDonOnega/naveta/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/SoyDonOnega/naveta/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/SoyDonOnega/naveta/releases/tag/v0.1.0

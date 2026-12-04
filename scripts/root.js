@@ -18,6 +18,7 @@
 import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises'
 import { join, resolve, dirname, basename } from 'node:path'
 import { homedir } from 'node:os'
+import { createServer as createNetServer } from 'node:net'
 
 const HERE = resolve(dirname(new URL(import.meta.url).pathname), '..')
 const MAIN = join(HERE, 'naveta.config.json')
@@ -31,6 +32,11 @@ const isDir = p => stat(p).then(s => s.isDirectory(), () => false)
 const ICLOUD = join(homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs')
 const nameOf = p => (resolve(p) === ICLOUD ? 'iCloud' : basename(p))
 const readJson = p => readFile(p, 'utf8').then(JSON.parse, () => null)
+// A port is free when nothing listens on it on this machine.
+const portFree = port => new Promise(ok => {
+  const s = createNetServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true)))
+  s.listen(port, '127.0.0.1')
+})
 
 // What a folder would show: its vaults, or itself when it is one vault.
 async function desksIn(root, all = false) {
@@ -86,7 +92,8 @@ if (flag('--open')) {
   let created = false
   if (!hit) {
     created = true
-    const port = Math.max(4320, ...all.map(i => Number(i.config.port) || 4321)) + 1
+    let port = Math.max(4320, ...all.map(i => Number(i.config.port) || 4321)) + 1
+    while (!(await portFree(port))) port++
     const config = { root, port, ...(name !== basename(root) ? { name } : {}) }
     // The first Naveta is the main one; the others live in instances/.
     const file = main ? join(INSTANCES, `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'notes'}.json`) : MAIN
