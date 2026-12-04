@@ -206,7 +206,7 @@ async function backupOnce(real) {
 // starting with "." are skipped) and the next save reuses it.
 async function writeNote(real, text) {
   const tmp = join(dirname(real), `.${basename(real)}.naveta-tmp`)
-  await writeFile(tmp, text, 'utf8')
+  await writeFile(tmp, text, typeof text === 'string' ? 'utf8' : undefined)
   await chmod(tmp, (await stat(real)).mode).catch(() => {})
   await rename(tmp, real)
 }
@@ -416,6 +416,28 @@ createServer(async (req, res) => {
       const real = await inside(url.searchParams.get('path'))
       const [text, s] = await Promise.all([readFile(real, 'utf8'), stat(real)])
       return send(res, 200, { text, mtimeMs: s.mtimeMs })
+    }
+
+    // A PDF with text, shapes or a signature written into it by the page. Only
+    // a .pdf in a vault, backed up first, written all or nothing like notes.
+    if (url.pathname === '/api/pdf' && req.method === 'PUT') {
+      const path = url.searchParams.get('path')
+      if (extname(path ?? '').toLowerCase() !== '.pdf') throw new Error('not a .pdf file')
+      const real = await inside(path, { kind: 'file' })
+      const s = await stat(real)
+      if (s.mtimeMs !== Number(url.searchParams.get('mtimeMs'))) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
+      const chunks = []
+      let size = 0
+      for await (const c of req) {
+        size += c.length
+        if (size > 300e6) throw new Error('too big')
+        chunks.push(c)
+      }
+      const pdf = Buffer.concat(chunks)
+      if (pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error('not a PDF')
+      await backupOnce(real)
+      await writeNote(real, pdf)
+      return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
     }
 
     if (url.pathname === '/api/note' && req.method === 'PUT') {

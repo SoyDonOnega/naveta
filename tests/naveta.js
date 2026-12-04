@@ -43,3 +43,16 @@ export async function notesIn(root) {
   }
   return out
 }
+
+// Moves the mouse off the left edge (which shows the sidebar) and waits until the
+// current desk has finished sliding in, so clicks land where they aim.
+export async function settled(page) {
+  await page.mouse.move(640, 400)
+  await page.waitForFunction(
+    () => new Promise(ok => {
+      const at = () => document.querySelector('.desk.current')?.getBoundingClientRect().x
+      const a = at()
+      setTimeout(() => ok(a === 0 && at() === 0 && !document.body.classList.contains('side-shown')), 150)
+    }),
+  )
+}

@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { notesIn, startNaveta } from './naveta.js'
+import { notesIn, settled, startNaveta } from './naveta.js'
 
 let n
 const errors = []
@@ -22,6 +22,7 @@ test.afterEach(async () => {
 const open = async (page, path) => {
   await page.goto(`${n.url}/?p=${encodeURIComponent(path)}`)
   await page.waitForFunction(p => window.naveta?.active?.path === p, path)
+  await settled(page)
 }
 
 test('every demo note opens and would save back byte for byte', async ({ page }) => {

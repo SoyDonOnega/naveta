@@ -252,6 +252,38 @@ body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events:
   background: none; color: var(--sub); font: 15px/1 Inter, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; text-decoration: none; }
 .pdf-tools button:hover, .pdf-tools a:hover { background: rgba(255,255,255,.07); color: var(--ink); }
 .pdf-zoom { min-width: 40px; text-align: center; }
+.pdf-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pdf-hint { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: var(--side); color: var(--sub); font-size: 12px; white-space: nowrap; }
+.pdf-hint:empty { display: none; }
+.pdf-hint a { color: var(--ink); }
+.pdf-tools button.on { background: rgba(255,255,255,.12); color: var(--ink); }
+.pdf-dot { display: block; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.pdf-tools [hidden], .pdf-left [hidden] { display: none; }
+.pdf-sep { width: 1px; height: 16px; margin: 0 6px; background: var(--line); }
+.pdf-tools .pdf-save, .pdf-pad .pdf-save { padding: 0 10px; color: var(--bg); background: var(--ink); font-size: 12px; font-weight: 500; }
+.pdf-tools .pdf-save:hover { color: var(--bg); background: var(--ink); opacity: .85; }
+.pdf-menu { position: absolute; top: 52px; z-index: 5; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: var(--side); }
+.pdf-menu[hidden] { display: none; }
+.pdf-menu button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius, 6px); background: none; color: var(--sub); cursor: pointer; }
+.pdf-menu button:hover { background: rgba(255,255,255,.07); color: var(--ink); }
+.viewer.pdf { position: relative; }
+/* Marks: what you add floats over the page until Save. */
+.pdf-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.pdf-marks svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pdf-marks g, .pdf-text { pointer-events: visiblePainted; cursor: move; }
+.pdf-marks .sel { filter: drop-shadow(0 0 1.5px rgba(80,140,255,.95)); }
+.placing .pdf-marks { pointer-events: auto; cursor: crosshair; }
+.placing[data-tool="text"] .pdf-marks { cursor: text; }
+.pdf-text { position: absolute; white-space: pre; line-height: 1.25; font-family: Helvetica, Arial, sans-serif; min-width: 4px; outline: none; }
+.pdf-text.sel, .pdf-text.editing { box-shadow: 0 0 0 1px rgba(80,140,255,.9); cursor: text; }
+.pdf-pad { user-select: none; position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+.pdf-pad-box { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: var(--side);
+  font: 12px/1.4 Inter, 'Helvetica Neue', Arial, sans-serif; color: var(--sub); }
+.pdf-pad canvas { width: min(480px, 70vw); aspect-ratio: 480 / 180; background: #FFFFFF; border-radius: var(--radius, 6px); cursor: crosshair; touch-action: none; }
+.pdf-pad-row { display: flex; gap: 6px; }
+.pdf-pad-row span { flex: 1; }
+.pdf-pad button { height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.pdf-pad button.pdf-save { border-color: var(--ink); }
 .pdf-pages { flex: 1; overflow: auto; padding: 16px; background: var(--bg); }
 .pdf-page { position: relative; margin: 0 auto 16px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .pdf-page canvas { display: block; width: 100%; height: 100%; }
@@ -267,6 +299,7 @@ body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events:
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
 .pdf-page .textLayer .markedContent { display: contents; }
 .pdf-page .textLayer ::selection { background: rgba(120,160,255,.35); }
+body:has(.desk.current .viewer.pdf):not(.pinned):not(.side-shown) #visor { max-width: max(120px, calc(100vw - 2 * var(--pdf-tools-w, 340px))); }
 body:has(.desk.current .viewer.frame) #visor { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .milkdown img[src^="/__embed/"] { max-width: 100%; }
 

@@ -12,6 +12,7 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
     "@milkdown/crepe": "^7.23.1",
     "pdfjs-dist": "6.5.438"
   },

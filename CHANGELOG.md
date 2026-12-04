@@ -7,6 +7,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 ### Added
 
 - Tests: `npm test` runs the real server and editor on a copy of the demo vaults (Playwright, Chromium). They check that typing in any note changes only the typed text, that undo restores the file and that desks, swipe, search and the file API work. They run on GitHub for every push.
+- On a PDF: text, shapes (rectangle, oval, line, arrow) and a signature you draw once and reuse, in black, blue or red. They float over the page until **Save**, which writes them into the PDF. The original is backed up first and the write is atomic. The signature is a drawing, not a digital certificate signature.
 - This changelog.
 
 ### Changed
@@ -14,11 +15,11 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - A save writes to a hidden file next to the note, then puts it in the note's place in one step. A crash leaves the old note or the new one, never a piece. Checked on Google Drive: same file, one more version, no duplicate.
 - `/api/config` says which Naveta answers (`folder`, `config`), and the `/naveta` skill reuses a running Naveta only when it is its own.
 - Setup and `/naveta <folder>` pick a port that is free.
-- PDFs open in Naveta's own viewer (pdf.js) as one card whose header is the path bar, with the page number on the left and zoom, download and print on the right. A sideways two-finger swipe over a PDF moves to the next desk, a pinch zooms the PDF and its text can be selected and copied. Web pages also fill the window as one card.
+- PDFs open in Naveta's own viewer (pdf.js) as one card whose header is the path bar, with the page number and the editing tools on the left and zoom, download and print on the right. A sideways two-finger swipe over a PDF moves to the next desk, a pinch zooms the PDF and its text can be selected and copied. Web pages also fill the window as one card.
 
 ### Fixed
 
-- With the sidebar open, the path bar shows the whole path and the PDF tools to its right step aside until the sidebar closes.
+- With the sidebar open, the path bar shows the whole path and the PDF tools step aside until the sidebar closes. In a narrow window the path bar shortens the file name instead of covering the PDF tools.
 - A second Naveta on a port in use stops with a clear message instead of crashing.
 
 ## [0.1.1] - 2026-12-04
