@@ -81,7 +81,7 @@ const backedUp = new Set()
 // Files Naveta shows besides notes: images, PDFs and HTML pages.
 const VIEW = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
-  '.avif': 'image/avif', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.html': 'text/html', '.htm': 'text/html',
+  '.avif': 'image/avif', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.html': 'text/html', '.htm': 'text/html', '.base': 'text/plain; charset=utf-8',
 }
 const kindOf = p => (extname(p).toLowerCase() === '.md' ? 'note' : VIEW[extname(p).toLowerCase()] ? 'file' : 'dir')
 
@@ -137,6 +137,45 @@ async function tree() {
 // when its file changed. Case and accents do not matter, and every word asked
 // for must be somewhere in the note. Up to three lines per note come back.
 const texts = new Map() // path -> { mtimeMs, lines, folded }
+
+// What an Obsidian .base needs from every file of a vault: a note's raw
+// frontmatter and #tags, and each file's dates and size. Read only.
+const fronts = new Map() // path -> { mtimeMs, front, tags }
+const FRONT = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/
+function inlineTags(body) {
+  const out = new Set()
+  const prose = body.replace(/^(```|~~~)[\s\S]*?^\1/gm, '').replace(/`[^`\n]*`/g, '')
+  for (const m of prose.matchAll(/(?:^|[\s(])#([\p{L}\p{N}_\-/]*[\p{L}_\-/][\p{L}\p{N}_\-/]*)/gu)) out.add(m[1])
+  return [...out]
+}
+async function vaultFiles(vault) {
+  const list = []
+  const collect = nodes => nodes.forEach(n => (n.children ? collect(n.children) : list.push(n)))
+  collect(((await cachedTree()).tree.find(n => n.path === vault)?.children) ?? [])
+  const here = new Set(list.map(n => n.path))
+  for (const p of fronts.keys()) if (p.startsWith(`${vault}/`) && !here.has(p)) fronts.delete(p)
+  // A few files at a time: quick on a large vault, without running out of file handles.
+  const out = []
+  for (let i = 0; i < list.length; i += 32) out.push(...(await Promise.all(list.slice(i, i + 32).map(oneFile))))
+  return out.filter(Boolean)
+}
+async function oneFile(n) {
+  const real = await inside(n.path, n.file ? { kind: 'file' } : undefined).catch(() => null)
+  const s = real && (await stat(real).catch(() => null))
+  if (!s) return null
+  const row = { path: n.path, ctime: s.birthtimeMs || s.ctimeMs, mtime: s.mtimeMs, size: s.size }
+  if (!n.file) {
+    let f = fronts.get(n.path)
+    if (f?.mtimeMs !== s.mtimeMs) {
+      const raw = await readFile(real, 'utf8').catch(() => '')
+      const front = raw.match(FRONT)?.[0] ?? ''
+      f = { mtimeMs: s.mtimeMs, front, tags: inlineTags(raw.slice(front.length)) }
+      fronts.set(n.path, f)
+    }
+    Object.assign(row, { front: f.front, tags: f.tags })
+  }
+  return row
+}
 const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 async function searchNotes(query) {
   const words = [...new Set(fold(query).split(/\s+/).filter(Boolean))]
@@ -427,10 +466,16 @@ createServer(async (req, res) => {
       const head = { 'content-type': type, 'content-length': s.size, 'cache-control': 'no-cache', etag: tag }
       // HTML runs in a sandbox: its scripts work but it cannot reach Naveta or your files.
       if (type === 'text/html' || type === 'image/svg+xml') head['content-security-policy'] = 'sandbox allow-scripts allow-popups allow-forms'
+      else head['x-content-type-options'] = 'nosniff'
       res.writeHead(200, head)
       return void createReadStream(real).pipe(res)
     }
 
+    if (url.pathname === '/api/fronts') {
+      const vault = url.searchParams.get('vault')
+      if (!VAULTS.includes(vault)) return send(res, 400, { error: 'no such vault' })
+      return send(res, 200, await vaultFiles(vault))
+    }
     if (url.pathname === '/api/tree') return send(res, 200, (await cachedTree()).tree)
     if (url.pathname === '/api/search') return send(res, 200, await searchNotes((url.searchParams.get('q') ?? '').slice(0, 200)))
 

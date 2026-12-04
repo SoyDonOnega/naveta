@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { showPdf } from './pdf.js'
+import { showBase } from './base.js'
 import { propsForm } from './props.js'
 import { entries, headings, listEntries, markdown as tocMarkdown, same, target as headingTarget } from './toc.js'
 
@@ -999,6 +1000,8 @@ class Desk {
       box.append(img)
     } else if (/\.pdf$/i.test(path)) {
       this.pdf = showPdf(box, src, this)
+    } else if (/\.base$/i.test(path)) {
+      showBase(box, src, path, (p, tab) => (tab ? this.openInNewTab(p) : this.go(p))).catch(e => this.status(e.message))
     } else {
       const frame = document.createElement('iframe')
       frame.src = src

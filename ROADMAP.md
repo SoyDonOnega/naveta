@@ -4,12 +4,11 @@ Features planned for Naveta. Not in order of priority; the first one is the next
 
 ## Next
 
-1. **Obsidian `.base` files.** Open them as a table of notes.
-2. **CSV as an editable table.** Rows and columns instead of commas.
+1. **CSV as an editable table.** Rows and columns instead of commas.
 
 ## Later
 
-3. **Comments from agents.** A routine leaves a comment in a note, in a block of its own that stands apart from the text. The comment stays, and you can answer it there. Comes with the Ónega methodology.
+2. **Comments from agents.** A routine leaves a comment in a note, in a block of its own that stands apart from the text. The comment stays, and you can answer it there. Comes with the Ónega methodology.
 
 ## Not planned
 

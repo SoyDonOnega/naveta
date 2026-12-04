@@ -377,3 +377,15 @@ body:has(.desk.current .viewer.frame) #visor { background: transparent; border-c
   .pdf-printout img { display: block; width: 100vw; height: 100vh; object-fit: contain; break-after: page; }
   .pdf-printout img:last-child { break-after: auto; }
 }
+
+/* An Obsidian .base: tabs for its views, a plain table, a row opens its file. */
+.viewer.base { max-width: 960px; margin: 72px auto 0; padding: 0 56px 48px; box-sizing: border-box; color: var(--ink); }
+.base-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.base-tabs button { font: inherit; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #666666; background: none; border: 0; border-bottom: 1px solid transparent; padding: 8px 0; margin-bottom: -1px; cursor: pointer; }
+.base-tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.viewer.base table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.viewer.base th { text-align: left; font-weight: 500; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #666666; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
+.viewer.base td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.viewer.base tbody tr { cursor: pointer; }
+.viewer.base tbody tr:hover, .viewer.base tbody tr:focus { outline: none; background: var(--side); }
+.base-note { color: #666666; font-size: 13px; margin: 8px 0; }
