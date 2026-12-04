@@ -126,7 +126,8 @@ body.pinned #visor, body.side-shown #visor { left: calc(50% + var(--side-w) / 2)
 #visor[data-shape="rounded"] { border-radius: 8px; }
 #visor[data-shape="pill"] { border-radius: 999px; padding: 6px 16px; }
 #visor[data-shape="ticket"] { border-radius: 4px; -webkit-mask: radial-gradient(circle 6px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; padding: 6px 18px; }
-#visor .vw { display: inline-grid; justify-items: center; align-items: center; height: 18px; flex: none; }
+#visor .vw { display: inline-grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; height: 18px; flex: none; }
+/* the track is the box's width, not the widest name: the new name stays centred while a longer old one fades out */
 /* all names share one grid cell, so the box always fits the name; the negative
    margin cancels the letter-spacing after the last letter, which keeps it centred */
 #visor .v { grid-area: 1 / 1; color: var(--t); font: 600 11px/18px var(--vf); letter-spacing: .1em; margin-right: -.1em; text-transform: uppercase; white-space: nowrap;
