@@ -39,8 +39,10 @@ body.pinned .main { margin-left: var(--side-w); }
 .tree { overflow-y: auto; padding: 0 8px 32px; flex: 1; }
 .tree details > summary { list-style: none; cursor: pointer; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius); }
 .tree details > summary::-webkit-details-marker { display: none; }
-.tree details > summary::before { content: '›'; display: inline-block; width: 14px; color: var(--sub); transition: transform .1s; }
-.tree details[open] > summary::before { transform: rotate(90deg); }
+/* The folder arrow is drawn, not a glyph, so it turns on its own centre and stays in line. */
+.tree details > summary::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 1px; vertical-align: middle;
+  border-right: 1.5px solid var(--sub); border-bottom: 1.5px solid var(--sub); transform: rotate(-45deg); transition: transform .1s; }
+.tree details[open] > summary::before { transform: rotate(45deg); }
 .tree details > div { padding-left: 12px; }
 .tree a { display: block; padding: 3px 8px 3px 22px; color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius); }
 .tree summary:hover, .tree a:hover { background: rgba(255,255,255,.05); }
@@ -114,6 +116,9 @@ body.pinned .main { margin-left: var(--side-w); }
 #track { position: fixed; inset: 0; overflow: hidden; }
 .desk { position: absolute; inset: 0; overflow: hidden; visibility: hidden; transform: translateX(100%);
   transition: transform .28s cubic-bezier(.2,.7,.2,1); background: var(--texture), var(--bg); color: var(--ink); caret-color: var(--tone); }
+/* Where you write: the editor draws its own cursor; make it the desk's tone, not the faint line colour. */
+.desk .milkdown .ProseMirror-focused { --prosemirror-virtual-cursor-color: var(--tone); }
+.desk .milkdown .prosemirror-virtual-cursor { border-left-width: 2px; }
 .desk.current, .desk.leaving { visibility: visible; }
 
 /* the path bar: VAULT / folder / note, centred at the top, above the page */

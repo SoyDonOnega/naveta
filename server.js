@@ -499,7 +499,8 @@ createServer(async (req, res) => {
     }
 
     // Static files: the editor.
-    const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
+    // Browsers and agent panels ask for /favicon.ico whatever the page links.
+    const file = url.pathname === '/' ? 'index.html' : url.pathname === '/favicon.ico' ? 'icon.png' : url.pathname.slice(1)
     if (file.includes('..')) return send(res, 404, 'not found', 'text/plain')
     if (await staticFile(req, res, join(PUBLIC, file), TYPES[extname(file)] ?? 'application/octet-stream')) return
     return staticFile(req, res, join(PUBLIC, 'index.html'), 'text/html')
