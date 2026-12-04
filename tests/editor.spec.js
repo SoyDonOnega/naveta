@@ -13,8 +13,10 @@ test.beforeEach(async ({ page }) => {
   page.on('console', m => m.type() === 'error' && errors.push(m.text()))
 })
 test.afterEach(async () => {
+  // Read the errors before stopping: stopping cuts the live-update stream.
+  const seen = [...errors]
   await n.stop()
-  expect(errors).toEqual([])
+  expect(seen).toEqual([])
 })
 
 const open = async (page, path) => {
