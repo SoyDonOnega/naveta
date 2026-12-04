@@ -16,18 +16,35 @@ const BACKUPS = join(tmpdir(), 'naveta-backups')
 const SKIP = new Set(['.obsidian', '.trash', '.git', 'node_modules', '_sources'])
 
 // Configuration: naveta.config.json next to this file (written by
-// `npm run setup`), or the file named by NAVETA_CONFIG. VAULT_ROOT and
+// `npm run setup`), or the file named by --config or NAVETA_CONFIG. VAULT_ROOT and
 // PORT in the environment override it.
-const CONFIG_FILE = process.env.NAVETA_CONFIG ?? join(HERE, 'naveta.config.json')
+// `node server.js --config <file>` runs one more Naveta on another folder.
+const argConfig = process.argv.includes('--config') ? process.argv[process.argv.indexOf('--config') + 1] : undefined
+const CONFIG_FILE = argConfig ?? process.env.NAVETA_CONFIG ?? join(HERE, 'naveta.config.json')
 const config = JSON.parse(await readFile(CONFIG_FILE, 'utf8').catch(() => '{}'))
 // A relative root is read from the config file's own folder (the demo uses ".").
 const rawRoot = process.env.VAULT_ROOT ?? config.root ?? ''
-const ROOT = (rawRoot && !isAbsolute(rawRoot) ? resolve(dirname(CONFIG_FILE), rawRoot) : rawRoot).replace(/\/+$/, '')
+const CHOSEN = (rawRoot && !isAbsolute(rawRoot) ? resolve(dirname(CONFIG_FILE), rawRoot) : rawRoot).replace(/\/+$/, '')
 const PORT = Number(process.env.PORT ?? config.port ?? 4321)
-if (!ROOT) {
+if (!CHOSEN) {
   console.error('naveta: no vault folder configured. Run `npm run setup` first.')
   process.exit(1)
 }
+// The root is the highest folder the person chose; its name is the page title.
+// It is either a folder of vaults (one desk per vault) or one vault on its own
+// (it has .obsidian/, or notes right in it and no vaults below, or nothing yet): then it is the
+// only desk and its neighbours never show. Paths stay `vault/note` either way.
+const NAME = basename(CHOSEN)
+const isDir = p => stat(p).then(s => s.isDirectory(), () => false)
+async function singleVault(dir) {
+  if (await isDir(join(dir, '.obsidian'))) return true
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  for (const e of entries) if (e.isDirectory() && !e.name.startsWith('.') && (await isDir(join(dir, e.name, '.obsidian')))) return false
+  // Notes right in it, or no folders at all (a new, empty folder): one vault.
+  return entries.some(e => e.isFile() && e.name.toLowerCase().endsWith('.md')) || !entries.some(e => e.isDirectory() && !e.name.startsWith('.'))
+}
+const SINGLE = (await singleVault(CHOSEN)) ? NAME : null
+const ROOT = SINGLE ? dirname(CHOSEN) : CHOSEN
 
 // The desks: the subfolders of ROOT that are Obsidian vaults (have .obsidian/),
 // or every subfolder if none is. Vaults listed in the config come first, in
@@ -35,6 +52,7 @@ if (!ROOT) {
 // new desk at the end, without a restart. Any folder of Markdown files works:
 // Obsidian is optional.
 async function vaultNames() {
+  if (SINGLE) return [SINGLE]
   const listed = (Array.isArray(config.vaults) ? config.vaults : []).map(v => (typeof v === 'string' ? v : v.name))
   const dirs = (await readdir(ROOT, { withFileTypes: true }).catch(() => []))
     .filter(e => e.isDirectory() && !e.name.startsWith('.') && !SKIP.has(e.name))
@@ -47,13 +65,13 @@ async function vaultNames() {
 }
 const isObsidian = async v => !!(await stat(join(ROOT, v, '.obsidian')).catch(() => null))
 let VAULTS = await vaultNames()
-// A vault the config does not list (one added to the root later) opens with
-// the plain look until someone styles it.
+// A vault the config does not list (one added later, or any vault of a Naveta
+// opened with /naveta <folder>) opens with the plain look until it is styled.
 const settingsOf = name => {
   const list = Array.isArray(config.vaults) ? config.vaults : []
   const v = list.find(x => typeof x === 'object' && x.name === name)
   if (v) return v
-  return list.length && !list.includes(name) ? { preset: 'plain' } : {}
+  return list.includes(name) ? {} : { preset: 'plain' }
 }
 
 const backedUp = new Set()
@@ -167,7 +185,7 @@ async function refreshVaults() {
 }
 VAULTS.forEach(watchVault)
 try {
-  watch(ROOT, () => setTimeout(refreshVaults, 300)).on('error', () => {})
+  if (!SINGLE) watch(ROOT, () => setTimeout(refreshVaults, 300)).on('error', () => {})
 } catch {
   // checked again on every fresh look instead
 }
@@ -365,7 +383,7 @@ createServer(async (req, res) => {
     if (url.pathname === '/api/config' && req.method === 'GET') {
       const vaults = []
       for (const name of VAULTS) vaults.push({ ...settingsOf(name), name, obsidian: await isObsidian(name) })
-      return send(res, 200, { vaults })
+      return send(res, 200, { name: NAME, vaults })
     }
 
     // What changed: the tree's hash, and the mtime of each open note. `fresh`

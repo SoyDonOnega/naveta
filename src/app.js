@@ -1099,7 +1099,9 @@ function syncUrl() {
   updatePath(0)
   const url = d.path ? `/?p=${encodeURIComponent(d.path)}` : `/?d=${encodeURIComponent(d.vault)}`
   history.replaceState(null, '', url)
-  document.title = d.path ? title(d.path) : d.vault
+  // The tab always carries the root folder's name, so several Navetas open
+  // side by side are told apart at a glance.
+  document.title = rootName
 }
 
 // The desks form a circle: past the last comes the first. Only the desk that
@@ -1642,6 +1644,8 @@ const [tree, cfg] = await Promise.all([
   fetch('/api/tree').then(r => r.json()),
   fetch('/api/config').then(r => r.json()),
 ])
+const rootName = cfg.name || 'Naveta'
+document.title = rootName
 const index = n => (n.children ? n.children.forEach(index) : state.byName.set(n.name.toLowerCase(), n.path))
 tree.forEach(index)
 tree.forEach((v, i) => {

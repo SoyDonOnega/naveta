@@ -124,7 +124,7 @@ cd ~/naveta && npm run setup
 
 The setup asks three things:
 
-1. **Folder with your notes.** A folder that holds several vaults, a single vault, or a plain folder of `.md` files. A folder with notes right in it becomes one desk; a folder of folders becomes one desk per subfolder.
+1. **Folder with your notes**, the highest one you want to see. A folder that holds several vaults gives one desk per vault, and a vault added to it later shows up on its own. A single vault, or a plain folder of `.md` files, gives one desk, and the folders next to it never show.
 2. **Order of the desks.**
 3. **Folder you open in your agent.** The `/naveta` skill goes into its `.agents/skills/` (Codex, Copilot, Cursor and other agents that read Agent Skills) and `.claude/skills/` (Claude Code), plus a `naveta` entry in `.claude/launch.json` for Claude Code's browser pane.
 
@@ -133,7 +133,7 @@ Then, in your agent:
 | You type | Naveta |
 |---|---|
 | `/naveta` | opens beside the chat |
-| `/naveta Notes` | uses the folder called *Notes* (found in your project, home or cloud folders): each vault in it becomes a desk |
+| `/naveta Notes` | opens the folder called *Notes* (found in your project, home or cloud folders) in its own tab: one desk per vault in it, or one desk if it is a vault itself |
 | `/naveta open launch plan` | opens the note that matches *launch plan*, on its own desk |
 | `/naveta make Home warmer and call it Casa` | changes how that desk looks (see below) |
 | `/naveta setup` | runs the setup again |
@@ -141,6 +141,10 @@ Then, in your agent:
 Or run `npm start` and open `http://127.0.0.1:4321` in any browser.
 
 Without questions: `npm run setup -- --root ~/Notes --project ~/Notes --yes`
+
+### Vaults in different places
+
+Each folder you open is its own Naveta, on its own port, in its own browser tab. The tab always carries the folder's name, so with a work vault on Google Drive and a diary on iCloud you see *Work* and *Diario* side by side and each stays where it is. Open another one with `/naveta <folder>`; the ones already open keep running. Vaults opened this way start with the plain look.
 
 Where notes usually live on a Mac:
 

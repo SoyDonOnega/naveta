@@ -42,9 +42,9 @@ if (!root || !existsSync(root)) {
 }
 let vaults
 if (await isVault(root)) {
-  // A single vault: the desk is the vault itself; paths are served from its parent.
+  // A single vault: the vault itself is the root and the only desk; the
+  // folders next to it never show.
   vaults = [basename(root)]
-  root = dirname(root)
 } else {
   const dirs = (await readdir(root, { withFileTypes: true }))
     .filter(e => e.isDirectory() && !e.name.startsWith('.'))
@@ -59,7 +59,6 @@ if (await isVault(root)) {
     const hasNotes = (await readdir(root)).some(f => f.toLowerCase().endsWith('.md'))
     if (hasNotes || dirs.length === 0) {
       vaults = [basename(root)]
-      root = dirname(root)
     } else {
       vaults = dirs
     }
