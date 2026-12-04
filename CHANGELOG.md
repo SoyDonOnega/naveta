@@ -4,6 +4,12 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The entry Naveta adds to `.claude/launch.json` is named after the folder it opens (`naveta: Notes`), so several Navetas tell apart in the list of servers. Setup and `/naveta <folder>` replace an entry with the old name (`naveta`, `naveta Notes`).
+- The tour (`motions/naveta-0.2.0/`) is 67 s and in English: dark after the opening, typed requests, its own sound for each beat (`sound.mjs`).
+- README: Naveta beside Claude Code on top, *What it does* in short sections, plain screenshots, and the four looks of the tour (magazine, retro, blueprint, no limits) in `docs/looks/`. The anime look is gone.
+
 ### Fixed
 
 - Saving a PDF is no longer taken for a change on disk while the answer is on the way (a banner could ask, or the PDF reload mid-save).
