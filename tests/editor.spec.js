@@ -182,3 +182,21 @@ test('an image pasted or dropped into a note is kept in the vault and embedded w
   await expect(editor.locator('img[src*="chart"]')).toHaveCount(2)
   await expect.poll(() => editor.locator('img[src*="chart.png"]').first().evaluate(i => i.naturalWidth)).toBe(1)
 })
+
+test('the first desk is in place on load, so a still pointer does not open the sidebar', async ({ page }) => {
+  // Every frame from the start: the desk never slides in under the pointer.
+  await page.addInitScript(() => {
+    window.deskXs = []
+    const tick = () => {
+      const x = document.querySelector('.desk.current')?.getBoundingClientRect().x
+      if (x !== undefined) window.deskXs.push(x)
+      if (window.deskXs.length < 30) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await page.goto(`${n.url}/?p=${encodeURIComponent('Work/Welcome.md')}`)
+  await page.mouse.move(640, 400)
+  await expect.poll(() => page.evaluate(() => window.deskXs.length)).toBe(30)
+  expect(new Set(await page.evaluate(() => window.deskXs))).toEqual(new Set([0]))
+  await expect(page.locator('body')).not.toHaveClass(/side-shown/)
+})

@@ -2,19 +2,6 @@
 
 What changed in each version of Naveta, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Naveta uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, any version may change how things work.
 
-## [Unreleased]
-
-### Changed
-
-- The entry Naveta adds to `.claude/launch.json` is named after the folder it opens (`naveta: Notes`), so several Navetas tell apart in the list of servers. Setup and `/naveta <folder>` replace an entry with the old name (`naveta`, `naveta Notes`).
-- The tour (`motions/naveta-0.2.0/`) is 67 s and in English: dark after the opening, typed requests, its own sound for each beat (`sound.mjs`).
-- README: Naveta beside Claude Code on top, *What it does* in short sections, plain screenshots, and the four looks of the tour (magazine, retro, blueprint, no limits) in `docs/looks/`. The anime look is gone.
-
-### Fixed
-
-- Saving a PDF is no longer taken for a change on disk while the answer is on the way (a banner could ask, or the PDF reload mid-save).
-- Leaving a note while its save is still on the way no longer spoils the next note: Naveta waits for that save, which could otherwise land after the next note opened and refuse its first save as "changed on disk".
-
 ## [0.2.0] - 2026-12-04
 
 ### Added
@@ -37,6 +24,9 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - `/api/config` says which Naveta answers (`folder`, `config`), and the `/naveta` skill reuses a running Naveta only when it is its own.
 - Setup and `/naveta <folder>` pick a port that is free.
 - PDFs open in Naveta's own viewer (pdf.js) as one card whose header is the path bar, with the page number and the drawing tools on the left and zoom, download and print on the right (print sends only the PDF's pages, one per sheet). A sideways two-finger swipe over a PDF moves to the next desk, a pinch zooms the PDF and its text can be selected and copied. Web pages also fill the window as one card.
+- The entry Naveta adds to `.claude/launch.json` is named after the folder it opens (`naveta: Notes`), so several Navetas tell apart in the list of servers. Setup and `/naveta <folder>` replace an entry with the old name (`naveta`, `naveta Notes`).
+- The tour (`motions/naveta-0.2.0/`) is 67 s and in English: dark after the opening, typed requests, its own sound for each beat (`sound.mjs`).
+- README: Naveta beside Claude Code on top, *What it does* in short sections, plain screenshots, and the four looks of the tour (magazine, retro, blueprint, no limits) in `docs/looks/`. The anime look is gone.
 
 ### Fixed
 
@@ -45,6 +35,9 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - Leaving a PDF frees it again; it raised an error before and kept the document in memory.
 - With the sidebar open, the path bar shows the whole path and the PDF tools step aside until the sidebar closes. In a narrow window the path bar shortens the file name instead of covering the PDF tools.
 - A second Naveta on a port in use stops with a clear message instead of crashing.
+- Saving a PDF is no longer taken for a change on disk while the answer is on the way (a banner could ask, or the PDF reload mid-save).
+- Leaving a note while its save is still on the way no longer spoils the next note: Naveta waits for that save, which could otherwise land after the next note opened and refuse its first save as "changed on disk".
+- On load the desk is in place at once instead of sliding in from the right. The slide swept the sidebar's edge under a still pointer, which opened the sidebar over the PDF tools.
 
 ## [0.1.1] - 2026-12-04
 
@@ -60,7 +53,6 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 - First version to try: your vaults as editable pages next to your coding agent, one desk per vault, notes that save byte for byte, `/naveta <folder>` to open another folder in its own tab and looks changed by asking in plain words.
 
-[Unreleased]: https://github.com/SoyDonOnega/naveta/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/SoyDonOnega/naveta/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SoyDonOnega/naveta/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SoyDonOnega/naveta/releases/tag/v0.1.0

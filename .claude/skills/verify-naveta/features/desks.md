@@ -6,15 +6,18 @@ Each vault is a desk. A sideways two-finger swipe moves to the next desk; past t
 
 - `desk-swipe` a sideways swipe moves one desk.
 - `desk-circle` after the last desk comes the first.
+- `desk-load` on load the desk is in place at once: it does not slide in, so a still pointer does not open the sidebar.
 
 ## How to get to it (user POV)
 
 - Two-finger sideways swipe on a Mac trackpad, over a note or a PDF at 100% zoom.
+- Opening or reloading the page with the pointer resting over it.
 
 ## Driving it with control.mjs
 
 Preconditions: a fresh run on `Work/Welcome.md`.
 
+- **Load.** Before the first swipe, reload with the mouse at the middle of the page. The desk's `x` is 0 on every early frame and the body has no `side-shown`.
 - **Swipe.** Four `mouse.wheel(60, 0)` at the middle of the page. `window.naveta.active.vault` becomes `Ideas`.
 - **Circle.** Three more swipes, about 700 ms apart. The desks pass in order and end on `Work`.
 - **Proof.** `journeys/desks.mjs`: screenshot of the Ideas desk, the order in `report.json`.

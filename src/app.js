@@ -1297,7 +1297,12 @@ function show(i, dir = 0, animate = true) {
       if (desks[active].el !== outEl) outEl.style.transform = ''
     }, 300)
   } else {
+    // In place at once: a desk sliding in on load sweeps its edge under a still
+    // pointer, and that opens the sidebar.
+    inEl.style.transition = 'none'
     inEl.style.transform = 'translateX(0)'
+    void inEl.offsetWidth
+    inEl.style.transition = ''
   }
   document.body.dataset.desk = desks[next].vault // lets custom.css style the top bar per desk
   document.body.classList.toggle('split-shown', !!desks[next].right)
