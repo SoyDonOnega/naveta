@@ -1170,22 +1170,23 @@ function updatePath(dir, relabel = false) {
     vw.append(nu)
     if (dir && old) {
       nu.style.transition = 'none'
-      nu.style.transform = `translateX(${dir * 100}%)`
+      nu.style.transform = `translateX(${dir * 8}px)`
       nu.style.opacity = '0'
       void nu.offsetWidth
       nu.style.transition = ''
       nu.style.transform = 'none'
       nu.style.opacity = '1'
-      old.style.transform = `translateX(${-dir * 100}%)`
+      old.style.transition = 'transform .35s, opacity .12s'
+      old.style.transform = `translateX(${-dir * 8}px)`
       old.style.opacity = '0'
       setTimeout(() => old.remove(), 360)
     } else if (old) {
       old.remove()
     }
-    // The box takes the new name's width at once, with a short transition,
-    // instead of keeping the old name's width until it has slid away.
-    // Fixed only while the names slide; then back to auto, so a late font or
-    // a desk's own font never leaves the name cut.
+    // The box takes the new name's width at once, as the desk changes: the new
+    // name is never cut and nothing resizes later. The old name fades out
+    // in a blink. Fixed only while the names slide; then back to auto, so
+    // a late font or a desk's own font never leaves the name cut.
     const cs = getComputedStyle(nu)
     vw.style.width = `${Math.ceil(nu.getBoundingClientRect().width + parseFloat(cs.marginRight || 0))}px`
     clearTimeout(vw.free)
