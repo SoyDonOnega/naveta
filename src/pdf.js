@@ -449,11 +449,12 @@ export async function showPdf(box, src, desk) {
     tSave.disabled = true
     tSave.textContent = 'Saving…'
     pages.inert = true // what is typed now would not be in the saved file
+    desk.saving = true // our own write is not a change on disk
     try {
       let bytes = filled.size ? await doc.saveDocument() : await (await fetch(src)).arrayBuffer()
       if (items.length) bytes = await drawMarks(bytes)
       const r = await fetch(`/api/pdf?path=${encodeURIComponent(path)}&mtimeMs=${desk.mtimeMs}`, { method: 'PUT', headers: { 'content-type': 'application/pdf' }, body: bytes })
-      const j = await r.json()
+      const j = await r.json().finally(() => (desk.saving = false))
       if (r.status === 409) throw new Error('This PDF changed on disk since you opened it. Nothing was saved.')
       if (!r.ok) throw new Error(j.error ?? 'could not save')
       items.splice(0)
@@ -462,6 +463,7 @@ export async function showPdf(box, src, desk) {
       keepView.set(path, { zoom, ratio: pages.scrollTop / Math.max(1, pages.scrollHeight) })
       desk.view(path)
     } catch (err) {
+      desk.saving = false
       desk.banner(`Could not save the PDF: ${err.message}`)
       tSave.disabled = false
       pages.inert = false

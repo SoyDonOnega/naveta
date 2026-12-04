@@ -215,6 +215,31 @@ test('typed form fields and a shape are written into the PDF on one Save; the fi
   expect(backups.length).toBeGreaterThan(0)
 })
 
+test('a slow Save is not taken for a change on disk', async ({ page }) => {
+  const file = join(n.vaults, 'Work', 'Form.pdf')
+  await formPdf(file)
+  const { desk, layer } = await openForm(page)
+  // The file is written at once; the answer comes back after two checks of the open files.
+  await page.route('**/api/pdf**', async route => {
+    const res = await route.fetch()
+    await new Promise(r => setTimeout(r, 3500))
+    await route.fulfill({ response: res })
+  })
+  await layer.locator('.textWidgetAnnotation input').fill('slow')
+  // Any banner shown while the answer is held back counts, even one gone by the end.
+  await page.evaluate(() => {
+    window.bannerSeen = false
+    new MutationObserver(() => {
+      if (document.querySelector('.banner:not([hidden])')) window.bannerSeen = true
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'], childList: true })
+  })
+  await desk.locator('.pdf-save').click()
+  await page.waitForTimeout(3300)
+  await expect(desk.locator('.pdf-save')).toBeHidden({ timeout: 15_000 })
+  expect((await PDFDocument.load(await readFile(file))).getForm().getTextField('name').getText()).toBe('slow')
+  expect(await page.evaluate(() => window.bannerSeen)).toBe(false)
+})
+
 test('typed fields are not thrown away when the PDF changes on disk', async ({ page }) => {
   const file = join(n.vaults, 'Work', 'Form.pdf')
   await formPdf(file)

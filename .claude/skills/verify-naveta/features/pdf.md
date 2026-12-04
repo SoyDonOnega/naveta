@@ -45,3 +45,4 @@ Preconditions: the journey writes `Work/Form.pdf` with pdf-lib: text field `name
 - Typed field values that are not saved are lost when the PDF is left, as marks are.
 - Leaving a PDF frees it; a page error there fails the journey.
 - Marks and typed fields not yet saved count as unsaved work: when the PDF changes on disk, a banner asks instead of reloading it. Before this, the 1.5 s check reloaded the PDF and dropped them; it showed up as a timeout on slow CI runners.
+- A PDF Save marks the desk as saving (`desk.saving`), as a note save does: the open-file check then ignores the new mtime of our own write. `a slow Save is not taken for a change on disk` holds the answer back to prove it.
