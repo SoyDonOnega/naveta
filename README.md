@@ -1,4 +1,4 @@
-# Naveta
+<h1><img src="docs/logo.png" alt="" width="40" height="40" align="top"> Naveta</h1>
 
 **Beta.** Your vaults, your structure: open and editable right next to your coding agent (Claude Code, Codex, GitHub Copilot, Cursor and others).
 
