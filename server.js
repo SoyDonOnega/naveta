@@ -321,6 +321,22 @@ function findFile(nodes, want) {
   return null
 }
 
+// Where a vault keeps pasted and dropped images: Obsidian's own setting
+// (attachmentFolderPath in .obsidian/app.json), else the top of the vault, as
+// Obsidian does. "./" is the note's folder, "./x" a folder x inside it.
+async function attachFolder(note) {
+  const vault = note.split('/')[0]
+  const app = JSON.parse(await readFile(join(ROOT, vault, '.obsidian', 'app.json'), 'utf8').catch(() => '{}'))
+  const want = String(app.attachmentFolderPath ?? '/').trim()
+  const noteDir = dirname(note)
+  const rel = want === '' || want === '/' ? vault
+    : want === '.' || want === './' ? noteDir
+    : want.startsWith('./') ? `${noteDir}/${want.slice(2)}`
+    : `${vault}/${want}`
+  return rel.replace(/\/+$/, '').replace(/\/{2,}/g, '/')
+}
+const ATTACH = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg'])
+
 // Static files: compressed once with Brotli and kept in memory until they change.
 const packed = new Map()
 async function staticFile(req, res, path, type) {
@@ -488,6 +504,39 @@ createServer(async (req, res) => {
       await backupOnce(real)
       await writeNote(real, text)
       return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
+    }
+
+    // An image pasted or dropped into a note: saved in the vault's attachments
+    // folder under a name no other file has (embeds find files by name).
+    if (url.pathname === '/api/attach' && req.method === 'POST') {
+      const note = url.searchParams.get('note')
+      await inside(note)
+      const given = basename(url.searchParams.get('name') ?? '')
+      const ext = extname(given).toLowerCase()
+      if (!ATTACH.has(ext)) throw new Error('not an image Naveta keeps')
+      const chunks = []
+      let size = 0
+      for await (const c of req) {
+        size += c.length
+        if (size > 50e6) throw new Error('too big')
+        chunks.push(c)
+      }
+      if (!size) throw new Error('empty image')
+      const folder = await attachFolder(note)
+      if (folder.split('/').some(p => p === '' || p === '.' || p === '..')) throw new Error('bad attachments folder')
+      await mkdir(join(ROOT, folder), { recursive: true })
+      await inside(folder, { kind: 'dir' })
+      const d = new Date()
+      const two = n => String(n).padStart(2, '0')
+      const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`
+      const stem = /^image\.\w+$/i.test(given) || !validName(given) ? `Pasted image ${stamp}` : basename(given, extname(given))
+      const tree = (await cachedTree(true)).tree
+      let name = `${stem}${ext}`
+      for (let i = 1; findFile(tree, name.toLowerCase()) || (await exists(join(ROOT, folder, name))); i++) name = `${stem} ${i}${ext}`
+      const rel = `${folder}/${name}`
+      await writeFile(await inside(rel, { kind: 'file', mustExist: false }), Buffer.concat(chunks), { flag: 'wx' })
+      treeCache = null
+      return send(res, 200, { path: rel, name })
     }
 
     // New note or folder. `parent` is a folder path ("Vault" or "Vault/Sub").

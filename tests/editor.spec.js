@@ -1,6 +1,6 @@
 // What a person does in the page: open notes, write, undo, switch desks, search.
 import { writeFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { PDFDocument } from '@cantoo/pdf-lib'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -148,4 +148,37 @@ test('Cmd+Option+S finds words inside notes, ignoring case and accents, and open
   await expect(finder.locator('.none')).toHaveText('Not found in any note')
   await page.keyboard.press('Escape')
   await expect(finder).toHaveCount(0)
+})
+
+test('an image pasted or dropped into a note is kept in the vault and embedded where it went', async ({ page }) => {
+  await open(page, 'Work/Welcome.md')
+  const file = join(n.vaults, 'Work', 'Welcome.md')
+  const editor = page.locator('.desk.current .ProseMirror[contenteditable="true"]').first()
+  await editor.locator('p').first().click()
+  await page.keyboard.press('End')
+  // A 1×1 PNG: pasted from the clipboard (named image.png), then dropped twice as chart.png.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
+  const send = (type, name) =>
+    editor.evaluate((el, [type, name, png]) => {
+      const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0))
+      const dt = new DataTransfer()
+      dt.items.add(new File([bytes], name, { type: 'image/png' }))
+      const p = el.querySelector('p').getBoundingClientRect()
+      const ev = type === 'paste'
+        ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })
+        : new DragEvent('drop', { dataTransfer: dt, clientX: p.left + 5, clientY: p.bottom - 5, bubbles: true, cancelable: true })
+      el.dispatchEvent(ev)
+    }, [type, name, png])
+  await send('paste', 'image.png')
+  await expect.poll(() => readFile(file, 'utf8'), { timeout: 10_000 }).toMatch(/!\[\[Pasted image \d{14}\.png\]\]/)
+  await send('drop', 'chart.png')
+  await send('drop', 'chart.png')
+  await expect.poll(() => readFile(file, 'utf8'), { timeout: 10_000 }).toContain('![[chart 1.png]]')
+  const text = await readFile(file, 'utf8')
+  expect(text).toContain('![[chart.png]]')
+  const kept = await readdir(join(n.vaults, 'Work'))
+  expect(kept).toEqual(expect.arrayContaining(['chart.png', 'chart 1.png']))
+  expect(kept.some(f => /^Pasted image \d{14}\.png$/.test(f))).toBe(true)
+  await expect(editor.locator('img[src*="chart"]')).toHaveCount(2)
+  await expect.poll(() => editor.locator('img[src*="chart.png"]').first().evaluate(i => i.naturalWidth)).toBe(1)
 })

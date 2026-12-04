@@ -1,6 +1,7 @@
 import { Crepe } from '@milkdown/crepe'
 import { remarkStringifyOptionsCtx, editorViewCtx } from '@milkdown/kit/core'
 import { undo, redo } from '@milkdown/kit/prose/history'
+import { uploadConfig } from '@milkdown/kit/plugin/upload'
 import { $prose } from '@milkdown/kit/utils'
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
@@ -96,6 +97,27 @@ const obsidian = $prose(() => new Plugin({
     },
   },
 }))
+
+// An image goes between blocks, never inside a sentence: at the start of a
+// paragraph it goes before it, anywhere else in it right after it.
+function besideBlock(doc, pos) {
+  const at = doc.resolve(Math.min(pos, doc.content.size))
+  if (!at.parent.isTextblock || at.parent.content.size === 0) return pos
+  return at.parentOffset === 0 ? at.before() : at.after()
+}
+
+// Images pasted or dropped into a note go through the editor's own upload:
+// each is saved in the vault's attachments folder and shows as an ![[embed]].
+async function keepImage(pane, f) {
+  const name = f.name || `image.${f.type.split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg')}`
+  const r = await fetch(`/api/attach?note=${encodeURIComponent(pane.path)}&name=${encodeURIComponent(name)}`, { method: 'POST', body: f })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    pane.banner(`Could not keep the image: ${j.error ?? r.status}`)
+    throw new Error(j.error ?? 'could not keep the image')
+  }
+  return `/__embed/${encodeURIComponent(j.name)}`
+}
 
 // What ![[name]] shows below its link: the note itself (read-only, or the
 // part under #heading), or the PDF or HTML page in a frame.
@@ -850,10 +872,12 @@ class Desk {
       root: host,
       defaultValue: toEditor(bodyMd),
       features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false, [Crepe.Feature.Latex]: false },
+      featureConfigs: { [Crepe.Feature.ImageBlock]: { onUpload: f => keepImage(this, f) } },
     })
-    crepe.editor.config(ctx =>
-      ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-', rule: '-' })),
-    )
+    crepe.editor.config(ctx => {
+      ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-', rule: '-' }))
+      ctx.update(uploadConfig.key, prev => ({ ...prev, getInsertPos: (_ev, c, pos) => besideBlock(c.get(editorViewCtx).state.doc, pos) }))
+    })
     crepe.editor.use(obsidian)
     await crepe.create()
     this.crepe = crepe
