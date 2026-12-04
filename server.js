@@ -34,7 +34,7 @@ if (!CHOSEN) {
 // It is either a folder of vaults (one desk per vault) or one vault on its own
 // (it has .obsidian/, or notes right in it and no vaults below, or nothing yet): then it is the
 // only desk and its neighbours never show. Paths stay `vault/note` either way.
-const NAME = basename(CHOSEN)
+const NAME = config.name || basename(CHOSEN)
 const isDir = p => stat(p).then(s => s.isDirectory(), () => false)
 async function singleVault(dir) {
   if (await isDir(join(dir, '.obsidian'))) return true

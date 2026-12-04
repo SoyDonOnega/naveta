@@ -25,6 +25,9 @@ const argv = process.argv.slice(2)
 const flag = n => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined)
 const expand = p => resolve(String(p).replace(/^~(?=$|\/)/, homedir()))
 const isDir = p => stat(p).then(s => s.isDirectory(), () => false)
+// Folders whose name on disk is not the one people use.
+const ICLOUD = join(homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs')
+const nameOf = p => (resolve(p) === ICLOUD ? 'iCloud' : basename(p))
 const readJson = p => readFile(p, 'utf8').then(JSON.parse, () => null)
 
 // What a folder would show: its vaults, or itself when it is one vault.
@@ -53,13 +56,13 @@ if (flag('--open')) {
     const c = f.endsWith('.json') ? await readJson(join(INSTANCES, f)) : null
     if (c) all.push({ file: join(INSTANCES, f), config: c })
   }
-  const name = basename(root)
+  const name = nameOf(root)
   let hit = all.find(i => i.config.root && expand(i.config.root) === root)
   let created = false
   if (!hit) {
     created = true
     const port = Math.max(4320, ...all.map(i => Number(i.config.port) || 4321)) + 1
-    const config = { root, port }
+    const config = { root, port, ...(name !== basename(root) ? { name } : {}) }
     // The first Naveta is the main one; the others live in instances/.
     const file = main ? join(INSTANCES, `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'notes'}.json`) : MAIN
     await mkdir(dirname(file), { recursive: true })
@@ -97,6 +100,7 @@ for (const e of await readdir(cloud, { withFileTypes: true }).catch(() => [])) i
 
 // Breadth first, three levels under each place, folder names only.
 const found = new Set()
+if (['icloud', 'icloud drive'].includes(want)) found.add(ICLOUD)
 let seen = 0
 for (const start of starts.filter(Boolean)) {
   const from = resolve(start)
