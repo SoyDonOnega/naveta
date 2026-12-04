@@ -104,7 +104,6 @@ test('every signature drawn is kept to pick from, and can be forgotten', async (
   await desk.getByTitle('Signature', { exact: true }).click()
   await expect(desk.locator('.pdf-sig')).toHaveCount(2)
   // Forgetting one takes it off the list only.
-  await desk.locator('.pdf-sig').first().hover()
   await desk.locator('.pdf-sig-x').first().click()
   expect(await kept()).toBe(1)
   await expect(desk.locator('.pdf-save')).toHaveText('Save (1)')

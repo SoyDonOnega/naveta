@@ -269,8 +269,8 @@ body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events:
 .pdf-menu button.on { background: rgba(255,255,255,.12); }
 .pdf-menu { align-items: center; }
 .pdf-menu .pdf-sig { position: relative; height: 40px; color: var(--ink); }
-.pdf-sig-x { position: absolute; top: 0; right: 0; width: 14px; height: 14px; display: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 11px; line-height: 1; }
-.pdf-sig:hover .pdf-sig-x { display: inline-flex; }
+.pdf-sig-x { position: absolute; top: 0; right: 0; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--sub); font-size: 12px; line-height: 1; }
+.pdf-sig-x:hover { background: var(--line); color: var(--ink); }
 .viewer.pdf { position: relative; }
 /* Marks: what you add floats over the page until Save. */
 .pdf-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
