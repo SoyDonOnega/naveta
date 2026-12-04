@@ -86,3 +86,21 @@ test('search across desks opens the note', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect.poll(() => page.evaluate(() => window.naveta.active.path)).toBe('Ideas/Coffee Robot.md')
 })
+
+test('a PDF shows its pages, page number, zoom and selectable text, and a swipe still moves desks', async ({ page, browser }) => {
+  // A three-page PDF made on the spot, in the temporary copy of the demo.
+  const maker = await browser.newPage()
+  await maker.setContent(['One', 'Two', 'Three'].map(w => `<h1 style="page-break-after:always">Page ${w}</h1>`).join(''))
+  await maker.pdf({ path: join(n.vaults, 'Work', 'Sample.pdf') })
+  await maker.close()
+  await open(page, 'Work/Sample.pdf')
+  const desk = page.locator('.desk.current')
+  await expect(desk.locator('.pdf-at')).toHaveText('1 / 3')
+  await expect(desk.locator('.textLayer').first()).toContainText('Page One')
+  await desk.getByTitle('Zoom in').click()
+  await expect(desk.locator('.pdf-zoom')).toHaveText('120%')
+  await expect(desk.locator('.pdf-tools a')).toHaveAttribute('download', 'Sample.pdf')
+  await page.mouse.move(640, 500)
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(60, 0)
+  await expect.poll(() => page.evaluate(() => window.naveta.active.vault)).toBe('Ideas')
+})

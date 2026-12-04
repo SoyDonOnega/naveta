@@ -240,6 +240,30 @@ body.split-shown.side-shown #visor, body.split-shown.side-shown #tabs { left: ca
 .viewer.frame { box-sizing: border-box; height: calc(100vh - 16px); margin: 8px; padding: 60px 0 0; overflow: hidden;
   border: 1px solid var(--line); border-radius: var(--radius, 6px); background: var(--side); }
 .viewer.frame iframe { display: block; width: 100%; height: 100%; border: 0; border-top: 1px solid var(--line); background: #FFFFFF; }
+/* PDFs: the header holds the page on the left and the tools on the right; the path bar sits between. */
+.viewer.pdf { display: flex; flex-direction: column; padding: 0; }
+.pdf-bar { flex: none; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--line);
+  font: 12px/1 Inter, 'Helvetica Neue', Arial, sans-serif; color: var(--sub); font-variant-numeric: tabular-nums; }
+.pdf-tools { display: flex; align-items: center; gap: 2px; }
+.pdf-tools button, .pdf-tools a { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border: 0; border-radius: var(--radius, 6px);
+  background: none; color: var(--sub); font: 15px/1 Inter, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; text-decoration: none; }
+.pdf-tools button:hover, .pdf-tools a:hover { background: rgba(255,255,255,.07); color: var(--ink); }
+.pdf-zoom { min-width: 40px; text-align: center; }
+.pdf-pages { flex: 1; overflow: auto; padding: 16px; background: var(--bg); }
+.pdf-page { position: relative; margin: 0 auto 16px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.pdf-page canvas { display: block; width: 100%; height: 100%; }
+.pdf-print { position: absolute; width: 0; height: 0; border: 0; }
+.pdf-page { --total-scale-factor: var(--scale-factor); }
+/* Selectable text over each page: pdf.js's own text-layer rules. */
+.pdf-page .textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; letter-spacing: normal; word-spacing: normal;
+  text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0;
+  --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.pdf-page .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }
+.pdf-page .textLayer > :not(.markedContent), .pdf-page .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.pdf-page .textLayer .markedContent { display: contents; }
+.pdf-page .textLayer ::selection { background: rgba(120,160,255,.35); }
 body:has(.desk.current .viewer.frame) #visor { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .milkdown img[src^="/__embed/"] { max-width: 100%; }
 

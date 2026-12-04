@@ -815,6 +815,11 @@ class Desk {
   status(t) {
     this.q('.status').textContent = t
   }
+  // A PDF on screen keeps its document open until something else replaces it.
+  dropPdf() {
+    this.pdf?.then(d => d?.destroy())
+    this.pdf = null
+  }
 
   async open(path) {
     if (!isNote(path)) return this.view(path)
@@ -822,6 +827,7 @@ class Desk {
     if (!r.ok) return void this.banner(`Cannot open ${path}: ${(await r.json()).error}`)
     const { text, mtimeMs } = await r.json()
     if (this.crepe) await this.crepe.destroy()
+    this.dropPdf()
     const host = this.q('.editor')
     host.replaceChildren()
     this.q('.empty').hidden = true
@@ -874,6 +880,7 @@ class Desk {
     if (notes[path] === null) return void this.banner(`Cannot open ${path}: it is not there.`)
     if (this.crepe) await this.crepe.destroy()
     this.crepe = null
+    this.dropPdf()
     const host = this.q('.editor')
     this.q('.empty').hidden = true
     this.banner(null)
@@ -886,12 +893,13 @@ class Desk {
       img.src = src
       img.alt = title(path)
       box.append(img)
+    } else if (/\.pdf$/i.test(path)) {
+      this.pdf = showPdf(box, src, path.split('/').pop())
     } else {
       const frame = document.createElement('iframe')
-      // PDFs without the browser's own toolbar: the path bar is the header.
-      frame.src = /\.pdf$/i.test(path) ? `${src}#toolbar=0&navpanes=0` : src
+      frame.src = src
       frame.title = title(path)
-      if (!/\.pdf$/i.test(path)) frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms')
+      frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms')
       box.classList.add('frame')
       box.append(frame)
     }
@@ -1211,6 +1219,127 @@ function rollVisor(_d, dir) {
 
 // Two-finger horizontal swipe anywhere switches desk, unless the pointer is over
 // something that itself scrolls sideways (a wide table or code block).
+// PDFs are drawn by pdf.js inside the page, not by the browser's PDF viewer,
+// so a sideways swipe still moves the desks. The card's header is the path
+// bar: the page on the left; zoom, download and print on the right. A pinch
+// zooms. Pages are drawn as they come near the screen; their text can be
+// selected and copied. Returns the document, to destroy it later.
+async function showPdf(box, src, name) {
+  box.classList.add('frame', 'pdf')
+  const bar = document.createElement('div')
+  bar.className = 'pdf-bar'
+  const pages = document.createElement('div')
+  pages.className = 'pdf-pages'
+  const at = document.createElement('span')
+  at.className = 'pdf-at'
+  const tools = document.createElement('span')
+  tools.className = 'pdf-tools'
+  const button = (label, tip, run) => {
+    const b = document.createElement('button')
+    b.innerHTML = label
+    b.title = tip
+    b.addEventListener('click', run)
+    return b
+  }
+  const icon = d => `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+  const pct = document.createElement('span')
+  pct.className = 'pdf-zoom'
+  const save = document.createElement('a')
+  save.href = src
+  save.download = name
+  save.title = 'Download'
+  save.innerHTML = icon('<path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10"/>')
+  tools.append(
+    button('&minus;', 'Zoom out', () => zoomTo(zoom / 1.2)),
+    pct,
+    button('+', 'Zoom in', () => zoomTo(zoom * 1.2)),
+    save,
+    button(icon('<path d="M4.5 6V2.5h7V6M4.5 11.5H3V6h10v5.5h-1.5M4.5 9.5h7V14h-7z"/>'), 'Print', () => {
+      const f = document.createElement('iframe')
+      f.className = 'pdf-print'
+      f.src = src
+      f.onload = () => f.contentWindow.print()
+      box.append(f)
+    }),
+  )
+  bar.append(at, tools)
+  box.append(bar, pages)
+
+  const pdfjs = await import('pdfjs-dist')
+  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs'
+  const doc = await pdfjs.getDocument({ url: src }).promise
+  const first = (await doc.getPage(1)).getViewport({ scale: 1 })
+  let zoom = 1 // 1 = the width of the card
+  const fit = () => (pages.clientWidth - 32) / first.width
+  const slots = []
+  const drawn = new Map()
+  for (let i = 1; i <= doc.numPages; i++) {
+    const slot = document.createElement('div')
+    slot.className = 'pdf-page'
+    slot.dataset.page = i
+    pages.append(slot)
+    slots.push(slot)
+  }
+  const size = () => {
+    const k = fit() * zoom
+    for (const slot of slots) {
+      const r = Number(slot.dataset.ratio || first.height / first.width)
+      slot.style.width = `${first.width * k}px`
+      slot.style.height = `${first.width * k * r}px`
+    }
+    pct.textContent = `${Math.round(zoom * 100)}%`
+  }
+  const draw = async slot => {
+    const n = Number(slot.dataset.page)
+    const k = fit() * zoom
+    if (drawn.get(n) === k) return
+    drawn.set(n, k)
+    const page = await doc.getPage(n)
+    const vp = page.getViewport({ scale: k })
+    slot.dataset.ratio = vp.height / vp.width
+    slot.style.width = `${vp.width}px`
+    slot.style.height = `${vp.height}px`
+    const canvas = document.createElement('canvas')
+    const dpr = window.devicePixelRatio || 1
+    canvas.width = Math.floor(vp.width * dpr)
+    canvas.height = Math.floor(vp.height * dpr)
+    await page.render({ canvas, viewport: vp, transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0] }).promise
+    if (drawn.get(n) !== k) return // zoomed again meanwhile
+    const text = document.createElement('div')
+    text.className = 'textLayer'
+    slot.replaceChildren(canvas, text)
+    slot.style.setProperty('--scale-factor', k)
+    await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render()
+  }
+  const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && draw(e.target)), { root: pages, rootMargin: '800px 0px' })
+  slots.forEach(s => near.observe(s))
+  const where = () => {
+    const top = pages.scrollTop + pages.clientHeight / 3
+    let n = 1
+    for (const slot of slots) if (slot.offsetTop <= top) n = Number(slot.dataset.page)
+    at.textContent = `${n} / ${doc.numPages}`
+  }
+  pages.addEventListener('scroll', where, { passive: true })
+  let redraw = null
+  const zoomTo = z => {
+    const keep = pages.scrollTop / Math.max(1, pages.scrollHeight)
+    zoom = Math.min(5, Math.max(0.3, z))
+    size()
+    pages.scrollTop = keep * pages.scrollHeight
+    clearTimeout(redraw)
+    redraw = setTimeout(() => {
+      near.disconnect()
+      slots.forEach(s => near.observe(s))
+    }, 150)
+  }
+  // A pinch on the trackpad arrives as a wheel event with Ctrl held.
+  pages.addEventListener('wheel', ev => ev.ctrlKey && zoomTo(zoom * Math.exp(-ev.deltaY / 100)), { passive: true })
+  new ResizeObserver(() => zoomTo(zoom)).observe(pages)
+  size()
+  where()
+  return doc
+}
+
 function scrollsSideways(el, dx) {
   for (let n = el; n && n !== document.body; n = n.parentElement) {
     if (n.scrollWidth > n.clientWidth + 1) {

@@ -14,7 +14,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - A save writes to a hidden file next to the note, then puts it in the note's place in one step. A crash leaves the old note or the new one, never a piece. Checked on Google Drive: same file, one more version, no duplicate.
 - `/api/config` says which Naveta answers (`folder`, `config`), and the `/naveta` skill reuses a running Naveta only when it is its own.
 - Setup and `/naveta <folder>` pick a port that is free.
-- A PDF or web page fills the window as one card with the path bar as its header; PDFs open without the browser's own toolbar (zoom with a pinch or Cmd +/−).
+- PDFs open in Naveta's own viewer (pdf.js) as one card whose header is the path bar, with the page number on the left and zoom, download and print on the right. A sideways two-finger swipe over a PDF moves to the next desk, a pinch zooms the PDF and its text can be selected and copied. Web pages also fill the window as one card.
 
 ### Fixed
 
