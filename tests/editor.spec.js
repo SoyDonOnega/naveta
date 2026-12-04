@@ -100,6 +100,9 @@ test('a PDF shows its pages, page number, zoom and selectable text, and a swipe 
   await desk.getByTitle('Zoom in').click()
   await expect(desk.locator('.pdf-zoom')).toHaveText('120%')
   await expect(desk.locator('.pdf-tools a')).toHaveAttribute('download', 'Sample.pdf')
+  // Zoomed wider than the card, a sideways swipe first pans the page; at 100% it moves desks.
+  await desk.getByTitle('Zoom out').click()
+  await expect(desk.locator('.pdf-zoom')).toHaveText('100%')
   await page.mouse.move(640, 500)
   for (let i = 0; i < 4; i++) await page.mouse.wheel(60, 0)
   await expect.poll(() => page.evaluate(() => window.naveta.active.vault)).toBe('Ideas')
