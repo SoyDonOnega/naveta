@@ -20,6 +20,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ### Changed
 
+- The sidebar no longer closes the moment the pointer leaves the window: overshooting the left edge into the app beside Naveta and coming back within 0.8 s keeps it open. Out for longer, it closes.
 - A save writes to a hidden file next to the note, then puts it in the note's place in one step. A crash leaves the old note or the new one, never a piece. Checked on Google Drive: same file, one more version, no duplicate.
 - `/api/config` says which Naveta answers (`folder`, `config`), and the `/naveta` skill reuses a running Naveta only when it is its own.
 - Setup and `/naveta <folder>` pick a port that is free.

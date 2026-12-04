@@ -205,3 +205,22 @@ test('on load the desk is in place and the sidebar stays shut; moving to the lef
   await page.mouse.move(900, 400, { steps: 4 })
   await expect(page.locator('body')).not.toHaveClass(/side-shown/)
 })
+
+test('the sidebar waits a moment when the pointer leaves the window, so overshooting the edge keeps it', async ({ page }) => {
+  await page.goto(`${n.url}/?p=${encodeURIComponent('Work/Welcome.md')}`)
+  await settled(page)
+  const shown = () => page.evaluate(() => document.body.classList.contains('side-shown'))
+  await page.mouse.move(6, 400, { steps: 4 })
+  await page.mouse.move(100, 400, { steps: 4 })
+  expect(await shown()).toBe(true)
+  // Past the left edge of the window and back: still open.
+  await page.mouse.move(-20, 400, { steps: 4 })
+  await page.waitForTimeout(400)
+  expect(await shown()).toBe(true)
+  await page.mouse.move(100, 400, { steps: 4 })
+  await page.waitForTimeout(900)
+  expect(await shown()).toBe(true)
+  // Out of the window for good: it closes after the wait.
+  await page.mouse.move(-20, 400, { steps: 4 })
+  await expect.poll(shown, { timeout: 2000 }).toBe(false)
+})

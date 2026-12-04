@@ -432,8 +432,12 @@ class Desk {
     this.q('.search').addEventListener('input', () => this.search())
     this.q('.editor').addEventListener('click', ev => this.click(ev))
     // Sidebar: opens when the pointer reaches the left edge, closes when it leaves.
-    const openSide = () => (el.classList.add('side-open'), document.body.classList.add('side-shown'))
-    const closeSide = () => (el.classList.remove('side-open'), document.body.classList.remove('side-shown'))
+    // A pointer that leaves the window (past the edge, into the app beside it) gets a
+    // moment to come back before the sidebar closes: overshooting the edge keeps it.
+    let grace
+    const keepSide = () => clearTimeout(grace)
+    const openSide = () => (keepSide(), el.classList.add('side-open'), document.body.classList.add('side-shown'))
+    const closeSide = () => (keepSide(), el.classList.remove('side-open'), document.body.classList.remove('side-shown'))
     this.closeSide = closeSide
     // A real move, not mouseenter: the browser can report a pointer over the edge
     // on load without any movement, and the sidebar would open on its own.
@@ -442,13 +446,15 @@ class Desk {
       // A right-click menu or a dialog opened from the sidebar (new note, move,
       // rename, delete) keeps it open; it closes after them if the pointer left.
       if (sideBusy()) return
-      if (!this.q('.search').matches(':focus') || ev.relatedTarget) closeSide()
+      if (ev.relatedTarget) return closeSide()
+      if (!this.q('.search').matches(':focus')) (keepSide(), (grace = setTimeout(closeSide, 800)))
     })
     // A pointer that left before the sidebar slid under it never leaves it: a move
     // past its full width closes it too.
     window.addEventListener(
       'pointermove',
       ev => {
+        keepSide()
         if (!el.classList.contains('side-open') || sideBusy() || this.q('.search').matches(':focus')) return
         if (ev.clientX > this.q('.side').offsetWidth) closeSide()
       },

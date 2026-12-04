@@ -36,4 +36,18 @@ export default async ({ page, expect, shot, step, openNote }) => {
   }
   expect(seen.at(-1)).toBe('Work')
   step('three more swipes', `desks in order: ${seen.join(' → ')} (${vaults.length} desks)`)
+  const shown = () => page.evaluate(() => document.body.classList.contains('side-shown'))
+  await page.waitForTimeout(700)
+  await page.mouse.move(6, 400, { steps: 4 })
+  await page.mouse.move(100, 400, { steps: 4 })
+  await page.mouse.move(-20, 400, { steps: 4 })
+  await page.waitForTimeout(400)
+  await page.mouse.move(100, 400, { steps: 4 })
+  await page.waitForTimeout(900)
+  expect(await shown()).toBe(true)
+  step('open the sidebar, overshoot past the left edge and come back within 0.4 s', 'sidebar still open')
+  await shot('side-overshoot')
+  await page.mouse.move(-20, 400, { steps: 4 })
+  await expect.poll(shown, { timeout: 2000 }).toBe(false)
+  step('leave the window for good', 'sidebar closes after the wait')
 }

@@ -7,6 +7,7 @@ Each vault is a desk. A sideways two-finger swipe moves to the next desk; past t
 - `desk-swipe` a sideways swipe moves one desk.
 - `desk-circle` after the last desk comes the first.
 - `desk-load` on load the desk is in place at once and the sidebar stays shut: only a real pointer move over the left edge opens it (browsers can report a pointer over the edge on load with no movement).
+- `side-overshoot` the pointer leaves the window past the left edge (into Claude beside it) and comes back within 0.8 s: the sidebar stays open; out for longer, it closes.
 
 ## How to get to it (user POV)
 
@@ -27,3 +28,4 @@ Preconditions: a fresh run on `Work/Welcome.md`.
 - Swipes closer together than the slide merge into one; wait between them.
 - A PDF zoomed wider than its card pans first and moves desks only at its edge.
 - A mouse move over the left edge opens the sidebar; `settle()` moves it away.
+- A move to a negative x (`-20`) leaves the window; that starts the 0.8 s wait before the sidebar closes.
