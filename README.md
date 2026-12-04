@@ -1,8 +1,16 @@
 <h1><img src="docs/logo.png" alt="" width="40" height="40" align="top"> Naveta</h1>
 
-**Beta.** Your vaults, your structure: open and editable right next to your coding agent (Claude Code, Codex, GitHub Copilot, Cursor and others).
+**Beta.** Your notes, right next to your coding agent (Claude Code, Codex, GitHub Copilot, Cursor and others). With the best look, and the look you ask for.
 
-*Naveta* is Galician for the drawer of a desk. Each vault becomes a desk; swipe sideways with two fingers to open the next drawer, and write straight onto the formatted note, with no separate edit mode.
+▶ [Watch the 76-second tour](motions/naveta-0.2.0/naveta.mp4)
+
+- **Your notes, next to your agent.** You and your agent work on the same `.md` file. It adds a line, you tick a box, it reads what is left: each sees the other's change at once.
+- **With the best look.** The same file opens as a formatted page. You write straight onto it, with no separate edit mode, and the file keeps its plain Markdown.
+- **The look you ask for.** The same note, another look on each desk. Ask for a new colour; then a colour and a font; then a magazine, an early computer or a blueprint; or no limits at all. You ask in words; the look lives in `naveta.config.json` and `custom/`. See [Make it yours](#make-it-yours-just-ask).
+- **Your way.** Ask your agent to look at what is in a desk and give it a look to match: a vault that holds a Sunday league becomes *Matchday*. The same files: nothing is copied, nothing is deleted. See [Three looks](#three-looks-made-by-asking).
+- **New in 0.2.0.** Properties as a form, a table of contents that follows the headings, images you paste or drop, search across every note, PDFs you can fill in, mark up and sign, and CSV files as tables you can edit. See [What it does](#what-it-does).
+
+*Naveta* is Galician for the drawer of a desk. Each vault becomes a desk; swipe sideways with two fingers to open the next drawer.
 
 ![A note open in Naveta. At the top, the path bar: vault, folder and note. Below, the note: its title, a line of text, a table (Milestones), a to-do list with one item ticked (Risks), a quote and a link to another note](docs/desk.jpg)
 
