@@ -1,7 +1,7 @@
 // PDFs in Naveta: drawn by pdf.js inside the page (not by the browser's PDF
 // viewer), so a sideways swipe still moves the desks. The card's header is the
 // path bar: the page, shape, signature and colour on the left; zoom,
-// download and print on the right. A pinch zooms. Pages are drawn as they come
+// download on the right. A pinch zooms. Pages are drawn as they come
 // near the screen; their text can be selected and copied.
 //
 // Shapes and signatures first float over the page: they can be moved,
@@ -121,13 +121,7 @@ export async function showPdf(box, src, desk) {
   const sep = () => el('span', 'pdf-sep')
   const edit = el('span', 'pdf-tools pdf-edit')
   edit.append(tShape, tSign, tColor, tSave)
-  tools.append(button('&minus;', 'Zoom out', () => zoomTo(zoom / 1.2)), pct, button('+', 'Zoom in', () => zoomTo(zoom * 1.2)), download,
-    button(icon('<path d="M4.5 6V2.5h7V6M4.5 11.5H3V6h10v5.5h-1.5M4.5 9.5h7V14h-7z"/>'), 'Print', () => {
-      const f = el('iframe', 'pdf-print')
-      f.src = src
-      f.onload = () => f.contentWindow.print()
-      box.append(f)
-    }))
+  tools.append(button('&minus;', 'Zoom out', () => zoomTo(zoom / 1.2)), pct, button('+', 'Zoom in', () => zoomTo(zoom * 1.2)), download)
   const left = el('span', 'pdf-left')
   left.append(at, sep(), edit)
   bar.append(left, tools, menu)

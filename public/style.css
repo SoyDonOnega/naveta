@@ -289,7 +289,6 @@ body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events:
 .pdf-pages { flex: 1; overflow: auto; padding: 16px; background: var(--bg); }
 .pdf-page { position: relative; margin: 0 auto 16px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .pdf-page canvas { display: block; width: 100%; height: 100%; }
-.pdf-print { position: absolute; width: 0; height: 0; border: 0; }
 .pdf-page { --total-scale-factor: var(--scale-factor); }
 /* Selectable text over each page: pdf.js's own text-layer rules. */
 .pdf-page .textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; letter-spacing: normal; word-spacing: normal;
