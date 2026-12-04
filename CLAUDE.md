@@ -18,4 +18,4 @@ The advanced steps need the pstack and egm plugins loaded (`/pstack:poteto-mode`
 
 The pack skills are user-only (`disable-model-invocation`): follow one by reading its `SKILL.md` under `~/.claude/plugins/cache/onepack/<pack>/<version>/skills/`, and read pstack's `docs/harness/claude-code.md` once first.
 
-Generic changes land here first; `one-naveta` takes them from here.
+Generic changes land here first; `one-naveta` takes them with `git fetch upstream && git merge upstream/main`, never by copying files.
