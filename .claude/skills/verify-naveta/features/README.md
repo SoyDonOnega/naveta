@@ -14,6 +14,7 @@ One file per user-facing feature. Each says what the user sees, how they reach i
 - [Properties](./properties.md): the frontmatter as fields; edits change only their own lines.
 - [Table of contents](./toc.md): `/` inserts a list of heading links that follows the headings.
 - [Bases](./bases.md): a `.base` file as a read-only table of notes, one tab per view.
+- [CSV](./csv.md): a `.csv` file as an editable table; untouched cells keep their bytes.
 - [Desks](./desks.md): one desk per vault, swiped sideways in a circle.
 - [Search](./search.md): find a note by name, and words inside notes.
 - [Images in notes](./images.md): paste or drop an image; it is kept in the vault and embedded.

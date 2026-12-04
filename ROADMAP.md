@@ -4,11 +4,11 @@ Features planned for Naveta. Not in order of priority; the first one is the next
 
 ## Next
 
-1. **CSV as an editable table.** Rows and columns instead of commas.
+Nothing queued. Ideas go to *Later* until they are agreed.
 
 ## Later
 
-2. **Comments from agents.** A routine leaves a comment in a note, in a block of its own that stands apart from the text. The comment stays, and you can answer it there. Comes with the Ónega methodology.
+1. **Comments from agents.** A routine leaves a comment in a note, in a block of its own that stands apart from the text. The comment stays, and you can answer it there. Comes with the Ónega methodology.
 
 ## Not planned
 

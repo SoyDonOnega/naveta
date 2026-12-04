@@ -10,6 +10,7 @@ import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { showPdf } from './pdf.js'
 import { showBase } from './base.js'
+import { parse as parseCsv, showCsv } from './csv.js'
 import { propsForm } from './props.js'
 import { entries, headings, listEntries, markdown as tocMarkdown, same, target as headingTarget } from './toc.js'
 
@@ -582,6 +583,7 @@ class Desk {
   async close() {
     if (this.crepe) await this.crepe.destroy()
     this.crepe = null
+    this.csv = null
     this.path = null
     this.tabs = []
     this.cur = 0
@@ -912,6 +914,7 @@ class Desk {
   dropPdf() {
     this.pdf?.then(d => d?.destroy())
     this.pdf = null
+    this.csv = null // a CSV table is dropped with the other viewers
   }
 
   async open(path) {
@@ -1000,6 +1003,17 @@ class Desk {
       box.append(img)
     } else if (/\.pdf$/i.test(path)) {
       this.pdf = showPdf(box, src, this)
+    } else if (/\.csv$/i.test(path)) {
+      // The file's own bytes: a byte order mark is kept and anything not UTF-8 is refused.
+      const bytes = await (await fetch(src)).arrayBuffer()
+      let text = null
+      try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) } catch {}
+      const doc = parseCsv(text ?? '')
+      const why = bytes.byteLength > 2e6 ? 'This file is over 2 MB: shown read-only.' : text === null ? 'This file is not UTF-8 text: shown read-only, so it is not rewritten.' : doc.broken ? 'A quote in this file is never closed: shown read-only, so it is not rewritten.' : ''
+      if (this.path !== path) return
+      this.saved = text ?? ''
+      this.csv = why ? null : showCsv(box, doc, { save: () => this.schedule() })
+      if (why) showCsv(box, doc, { readOnly: true, notice: why })
     } else if (/\.base$/i.test(path)) {
       showBase(box, src, path, (p, tab) => (tab ? this.openInNewTab(p) : this.go(p))).catch(e => this.status(e.message))
     } else {
@@ -1041,6 +1055,7 @@ class Desk {
   }
 
   current() {
+    if (this.csv) return { text: this.csv.text(), body: '', now: '' }
     if (!this.crepe) return null
     const now = fromEditor(this.crepe.getMarkdown())
     const body = aligned(this.body, this.base) ? merge(this.body, this.base, now) : now

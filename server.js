@@ -81,7 +81,7 @@ const backedUp = new Set()
 // Files Naveta shows besides notes: images, PDFs and HTML pages.
 const VIEW = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
-  '.avif': 'image/avif', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.html': 'text/html', '.htm': 'text/html', '.base': 'text/plain; charset=utf-8',
+  '.avif': 'image/avif', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.html': 'text/html', '.htm': 'text/html', '.base': 'text/plain; charset=utf-8', '.csv': 'text/csv; charset=utf-8',
 }
 const kindOf = p => (extname(p).toLowerCase() === '.md' ? 'note' : VIEW[extname(p).toLowerCase()] ? 'file' : 'dir')
 
@@ -542,7 +542,9 @@ createServer(async (req, res) => {
 
     if (url.pathname === '/api/note' && req.method === 'PUT') {
       const { path, text, mtimeMs } = await json()
-      const real = await inside(path)
+      // Notes, and CSV files edited as tables: nothing else is written here.
+      const csv = typeof path === 'string' && extname(path).toLowerCase() === '.csv'
+      const real = await inside(path, { kind: csv ? 'file' : 'note' })
       const s = await stat(real)
       if (s.mtimeMs !== mtimeMs) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
       if (typeof text !== 'string') throw new Error('bad text')

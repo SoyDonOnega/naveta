@@ -36,7 +36,7 @@ Handles: the note editor is `.desk.current .ProseMirror[contenteditable="true"]`
 The feature map in `features/` says what each journey proves. Run every journey whose feature a change touches; run them all before a release:
 
 ```bash
-for j in images edit-save properties toc bases search desks pdf pdf-form; do C drive <run> $j; done
+for j in images edit-save properties toc bases csv search desks pdf pdf-form; do C drive <run> $j; done
 ```
 
 ## Evidence
