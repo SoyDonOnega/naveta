@@ -18,6 +18,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ### Fixed
 
+- With the sidebar open, the path bar shows the whole path and the PDF tools to its right step aside until the sidebar closes.
 - A second Naveta on a port in use stops with a clear message instead of crashing.
 
 ## [0.1.1] - 2026-12-04

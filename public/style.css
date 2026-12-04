@@ -126,7 +126,7 @@ body.pinned .main { margin-left: var(--side-w); }
   max-width: calc(100vw - 140px); padding: 6px 12px; white-space: nowrap; font: 13px/18px Inter, 'Helvetica Neue', Arial, sans-serif; color: #8A8A8A;
   background: rgba(16,16,16,.78); border: 1px solid #2A2A2A; border-radius: 8px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   box-shadow: 0 6px 20px rgba(0,0,0,.35); transition: left .2s ease, border-radius .3s; }
-body.pinned #visor, body.side-shown #visor { left: calc(50% + var(--side-w) / 2); }
+body.pinned #visor, body.side-shown #visor { left: calc(50% + var(--side-w) / 2); width: max-content; max-width: calc(100vw - var(--side-w) - 24px); }
 #visor[data-shape="square"] { border-radius: 2px; }
 #visor[data-shape="rounded"] { border-radius: 8px; }
 #visor[data-shape="pill"] { border-radius: 999px; padding: 6px 16px; }
@@ -245,6 +245,9 @@ body.split-shown.side-shown #visor, body.split-shown.side-shown #tabs { left: ca
 .pdf-bar { flex: none; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--line);
   font: 12px/1 Inter, 'Helvetica Neue', Arial, sans-serif; color: var(--sub); font-variant-numeric: tabular-nums; }
 .pdf-tools { display: flex; align-items: center; gap: 2px; }
+/* With the sidebar open the path bar moves right: the tools step aside until it closes. */
+.pdf-tools { transition: opacity .2s; }
+body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events: none; }
 .pdf-tools button, .pdf-tools a { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border: 0; border-radius: var(--radius, 6px);
   background: none; color: var(--sub); font: 15px/1 Inter, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; text-decoration: none; }
 .pdf-tools button:hover, .pdf-tools a:hover { background: rgba(255,255,255,.07); color: var(--ink); }
