@@ -62,6 +62,7 @@ Everything a vault holds in Markdown, shown formatted and edited in place. Type 
 | Callout | A coloured box with a type (note, tip, warning…) and a title | `> [!tip] Title` |
 | Code block | Code with its colours, one line number per line | ```` ``` ```` |
 | Link | Opens another note, on its own desk if it is in another vault | `[[Note]]` |
+| Table of contents | `/` → *Table of contents*: links to the note's headings, nested by level. Click one to go there. It follows the headings while it matches them; edit it by hand and it stays as you left it | `- [[#Heading]]` |
 | Image | Shown in the note | `![[image.png]]` |
 | Embedded note | Another note, or one of its sections, shown inside this one | `![[Note]]`, `![[Note#Section]]` |
 | PDF or page | Shown in a frame inside the note | `![[file.pdf]]`, `![[page.html]]` |

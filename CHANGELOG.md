@@ -10,6 +10,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - On a PDF: shapes (rectangle, oval, line, arrow) and signatures, in black, blue or red, picked from a drop-down. Every signature you draw is kept in the browser to pick again, and can be forgotten from the list. Marks float over the page until **Save**, which writes them into the PDF. The original is backed up first and the write is atomic. A signature is a drawing, not a digital certificate signature.
 - Properties as a form: the frontmatter at the top of a note shows as fields above the text (text, number, checkbox, date, date and time, list). Edits save on their own and change only the lines of the property you touch; `+ Property` adds one and × removes one. A block the form cannot read (nested values, multi-line text, comments) is edited as text. Not covered: adding the first property to a note without one, renaming or reordering properties, Obsidian's property types file.
 - Fill in PDF forms: the fields of a fillable PDF (text, checkbox, radio, choice) can be typed into, and the same **Save** writes their values into the file, with any shapes and signatures. The fields stay fields, so other viewers can still change them. Print shows the typed values. Not covered: flattening, a form's own JavaScript (calculations, checks), XFA forms and digital signature fields.
+- Table of contents: `/` → **Table of contents** writes a nested list of `[[#Heading]]` links to the note's headings, which Obsidian reads too. When a heading is added, renamed or removed, the list follows, in the same undo step; a list that no longer matches the headings exactly (edited by hand) is left alone. Clicking a `[[#Heading]]` link scrolls to it. Not covered: numbered lists, a depth limit, notes not open in Naveta.
 - Search inside notes: `Cmd+Option+S` finds words in the text of every note of every vault, case and accents ignored, and shows up to three lines per note. Choosing a line opens the note there and marks the words for a moment.
 - Paste or drop images into a note: each is saved in the vault's attachments folder (Obsidian's setting, else the top of the vault) under a name no other file has, and embedded as `![[name]]` between blocks, never inside a sentence.
 - `verify-naveta`, a project skill that starts its own Naveta on a copy of the demo, drives notes, desks, search, images and PDFs as a user does and keeps the evidence.
@@ -24,6 +25,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ### Fixed
 
+- A wiki link with brackets in its name or heading (`[[Tax (VAT)]]`) is written back unchanged; a save could change it before.
 - Leaving a PDF frees it again; it raised an error before and kept the document in memory.
 - With the sidebar open, the path bar shows the whole path and the PDF tools step aside until the sidebar closes. In a narrow window the path bar shortens the file name instead of covering the PDF tools.
 - A second Naveta on a port in use stops with a clear message instead of crashing.

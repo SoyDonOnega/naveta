@@ -1,5 +1,6 @@
 import { Crepe } from '@milkdown/crepe'
-import { remarkStringifyOptionsCtx, editorViewCtx } from '@milkdown/kit/core'
+import { remarkStringifyOptionsCtx, editorViewCtx, parserCtx, commandsCtx } from '@milkdown/kit/core'
+import { clearTextInCurrentBlockCommand } from '@milkdown/kit/preset/commonmark'
 import { undo, redo } from '@milkdown/kit/prose/history'
 import { uploadConfig } from '@milkdown/kit/plugin/upload'
 import { $prose } from '@milkdown/kit/utils'
@@ -9,6 +10,7 @@ import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { showPdf } from './pdf.js'
 import { propsForm } from './props.js'
+import { entries, headings, listEntries, markdown as tocMarkdown, same, target as headingTarget } from './toc.js'
 
 const $ = id => document.getElementById(id)
 const state = { path: null, crepe: null, saved: '', mtimeMs: 0, front: '', timer: null, byName: new Map() }
@@ -44,14 +46,65 @@ function toEditor(md) {
     .replace(/^((?:[ \t]*>)+[ \t]*)\[!([\w-]+)\]([+-]?)/gm, (_, q, type, fold) => `${q}\`[!${type}]${fold}\``)
     .replace(/!\[\[([^\]\n]+)\]\]/g, (_, inner) =>
       IMAGE.test(inner.split('|')[0].split('#')[0].trim())
-        ? `![${label(inner)}](/__embed/${encodeURIComponent(inner)})`
-        : `[${label(inner)}](/__embed/${encodeURIComponent(inner)})`)
-    .replace(/\[\[([^\]\n]+)\]\]/g, (_, inner) => `[${label(inner)}](/__wiki/${encodeURIComponent(inner)})`))
+        ? `![${label(inner)}](/__embed/${linkEnc(inner)})`
+        : `[${label(inner)}](/__embed/${linkEnc(inner)})`)
+    .replace(/\[\[([^\]\n]+)\]\]/g, (_, inner) => `[${label(inner)}](/__wiki/${linkEnc(inner)})`))
 }
 function label(inner) {
   const [target, alias] = inner.split('|')
-  return (alias ?? target).replace(/[[\]]/g, '')
+  // [[#Heading]] shows as the heading's text; Markdown signs in it stay text.
+  const text = alias ?? (target.replace(/^#/, '') || target)
+  return text.replace(/[[\]]/g, '').replace(/([\\*_`<>~])/g, '\\$1')
 }
+// Brackets are encoded too: the Markdown link around it would end at a raw `)`.
+const linkEnc = s => encodeURIComponent(s).replace(/[()]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+
+// Tables of contents follow the headings. When a change renames, adds or
+// removes a heading, every list that matched the old headings exactly is
+// rewritten in the same step (so one undo takes back both). A list edited by
+// hand no longer matches and is left alone; nothing is rewritten on open.
+const tocList = (ctx, hs) => ctx.get(parserCtx)(toEditor(tocMarkdown(entries(hs)))).content
+const toc = $prose(ctx => {
+  let view = null
+  return new Plugin({
+    key: new PluginKey('naveta-toc'),
+    view: v => ((view = v), {}),
+    appendTransaction(trs, before, after) {
+      if (!view?.editable || !trs.some(t => t.docChanged)) return null
+      const was = headings(before.doc)
+      const now = headings(after.doc)
+      if (!was.length || !now.length) return null
+      const old = entries(was)
+      if (same(old, entries(now))) return null
+      const stale = []
+      after.doc.forEach((node, pos) => {
+        const list = listEntries(node)
+        if (list && same(list, old)) stale.push([pos, node.nodeSize])
+      })
+      if (!stale.length) return null
+      const tr = after.tr
+      for (const [pos, size] of stale.reverse()) tr.replaceWith(pos, pos + size, tocList(ctx, now))
+      return tr
+    },
+  })
+})
+// The `/` menu item: the list goes where the slash was, or below the block
+// that holds it (a list item, a quote).
+function insertToc(ctx) {
+  const view = ctx.get(editorViewCtx)
+  const hs = headings(view.state.doc)
+  if (!hs.length) return
+  ctx.get(commandsCtx).call(clearTextInCurrentBlockCommand.key)
+  const { state } = view
+  const $from = state.selection.$from
+  const top = $from.node(1)
+  const list = tocList(ctx, hs)
+  const tr = $from.depth === 1 && top.type.name === 'paragraph' && top.content.size === 0
+    ? state.tr.replaceWith($from.before(1), $from.after(1), list)
+    : state.tr.insert($from.after(1), list)
+  view.dispatch(tr.scrollIntoView())
+}
+const TOC_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 7h14M8 12h11M8 17h11"/></svg>'
 // Obsidian things the editor draws on top of plain Markdown, without changing
 // the text: callouts (> [!note] Title) as coloured boxes, and ![[embeds]] of
 // notes, PDFs and HTML pages shown below their link. Done with decorations,
@@ -117,7 +170,7 @@ async function keepImage(pane, f) {
     pane.banner(`Could not keep the image: ${j.error ?? r.status}`)
     throw new Error(j.error ?? 'could not keep the image')
   }
-  return `/__embed/${encodeURIComponent(j.name)}`
+  return `/__embed/${linkEnc(j.name)}`
 }
 
 // What ![[name]] shows below its link: the note itself (read-only, or the
@@ -819,6 +872,16 @@ class Desk {
     const m = href.match(/^\/__(wiki|embed)\/(.+)$/)
     if (m) {
       ev.preventDefault()
+      const inner = decodeURIComponent(m[2]).split('|')[0]
+      // [[#Heading]] (or this note's own name with #Heading): scroll to it here.
+      const [name, head] = inner.split('#')
+      if (m[1] === 'wiki' && head !== undefined && (name.trim() === '' || resolve(name, this.path) === this.path)) {
+        const want = headingTarget(head)
+        const h = [...this.q('.editor .ProseMirror').querySelectorAll('h1, h2, h3, h4, h5, h6')].find(e => headingTarget(e.textContent) === want)
+        if (h) h.scrollIntoView({ block: 'start', behavior: 'instant' })
+        else this.status('heading not found')
+        return
+      }
       const path = resolve(decodeURIComponent(m[2]), this.path)
       if (path) ev.metaKey ? this.openInNewTab(path) : this.go(path)
       else this.status('note not found')
@@ -881,13 +944,16 @@ class Desk {
       root: host,
       defaultValue: toEditor(bodyMd),
       features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false, [Crepe.Feature.Latex]: false },
-      featureConfigs: { [Crepe.Feature.ImageBlock]: { onUpload: f => keepImage(this, f) } },
+      featureConfigs: {
+        [Crepe.Feature.ImageBlock]: { onUpload: f => keepImage(this, f) },
+        [Crepe.Feature.BlockEdit]: { buildMenu: b => b.getGroup('advanced').addItem('toc', { label: 'Table of contents', icon: TOC_ICON, onRun: insertToc }) },
+      },
     })
     crepe.editor.config(ctx => {
       ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-', rule: '-' }))
       ctx.update(uploadConfig.key, prev => ({ ...prev, getInsertPos: (_ev, c, pos) => besideBlock(c.get(editorViewCtx).state.doc, pos) }))
     })
-    crepe.editor.use(obsidian)
+    crepe.editor.use(obsidian).use(toc)
     await crepe.create()
     this.crepe = crepe
     this.props?.setDisabled(false)
