@@ -55,6 +55,26 @@ body.pinned .main { margin-left: var(--side-w); }
 .banner button { border: 1px solid var(--line); padding: 3px 10px; border-radius: var(--radius); }
 .banner button:hover { border-color: var(--tone); color: var(--tone); }
 .empty { padding: 120px 56px; color: var(--sub); text-align: center; }
+/* A note's properties as fields, above the text and as wide as it. */
+.props { max-width: 960px; margin: 72px auto 0; padding: 0 56px; box-sizing: border-box; display: grid; gap: 2px; font-size: 14px; color: var(--ink); }
+.props-row { display: grid; grid-template-columns: 160px 1fr 20px; align-items: center; gap: 12px; min-height: 30px; border-bottom: 1px solid var(--line); }
+.props-key { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.props input:not([type=checkbox]), .props-raw { font: inherit; color: inherit; background: transparent; border: 0; outline: none; padding: 4px 0; min-width: 0; }
+.props input[type=checkbox] { justify-self: start; accent-color: var(--ink); }
+.props input:focus { box-shadow: 0 1px 0 var(--ink); }
+.props-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.props-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: var(--radius); }
+.props-new { width: 80px; }
+.props-x { color: var(--sub); opacity: 0; padding: 0 2px; }
+.props-chip:hover .props-x, .props-row:hover .props-del, .props-x:focus { opacity: 1; }
+.props-add { justify-self: start; color: var(--sub); padding: 6px 0; }
+.props-name { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--line); outline: none; padding: 4px 0; width: 160px; }
+.props-name.bad { border-bottom-color: var(--tone); }
+.props-raw { width: 100%; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; resize: vertical; }
+.props.off { opacity: .6; }
+.props:not([hidden]) + .editor .milkdown .ProseMirror { padding-top: 24px !important; }
+.desk[data-style="serif"] .props { max-width: 760px; }
+@media (max-width: 1000px) { .props { padding: 0 24px; } .props-row { grid-template-columns: 110px 1fr 20px; } }
 .status { position: absolute; right: 16px; bottom: 12px; }
 
 /* Milkdown, per desk */

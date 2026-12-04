@@ -11,6 +11,7 @@ One file per user-facing feature. Each says what the user sees, how they reach i
 ## Features
 
 - [Edit and save](./edit-save.md): typing in a note saves only what changed; undo restores the file.
+- [Properties](./properties.md): the frontmatter as fields; edits change only their own lines.
 - [Desks](./desks.md): one desk per vault, swiped sideways in a circle.
 - [Search](./search.md): find a note by name, and words inside notes.
 - [Images in notes](./images.md): paste or drop an image; it is kept in the vault and embedded.

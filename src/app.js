@@ -8,6 +8,7 @@ import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { showPdf } from './pdf.js'
+import { propsForm } from './props.js'
 
 const $ = id => document.getElementById(id)
 const state = { path: null, crepe: null, saved: '', mtimeMs: 0, front: '', timer: null, byName: new Map() }
@@ -293,6 +294,7 @@ const DESK = `
 </aside>
 <main class="main">
   <div class="banner" hidden></div>
+  <div class="props" hidden></div>
   <div class="editor"></div>
   <div class="empty">Move the pointer to the left edge to pick a note.<br>Swipe sideways with two fingers to change vault.</div>
   <div class="status label"></div>
@@ -300,6 +302,7 @@ const DESK = `
 <section class="right" hidden>
   <div class="rp-head"><span class="rp-name"></span><button class="rp-close" title="Close the right side">×</button></div>
   <div class="banner" hidden></div>
+  <div class="props" hidden></div>
   <div class="editor"></div>
   <div class="empty" hidden></div>
   <div class="status label"></div>
@@ -530,6 +533,7 @@ class Desk {
     this.cur = 0
     renderTabs()
     this.q('.editor').replaceChildren()
+    this.showProps(false)
     this.q('.empty').hidden = false
     this.banner(null)
     if (this.index === active) syncUrl()
@@ -755,6 +759,8 @@ class Desk {
     this.right = null
     this.q('.right').hidden = true
     this.q('.right .editor').replaceChildren()
+    this.q('.right .props').hidden = true
+    this.q('.right .props').replaceChildren()
     this.el.classList.remove('split')
     if (this.index === active) document.body.classList.remove('split-shown')
     this.fitTablesSoon()
@@ -850,6 +856,7 @@ class Desk {
     if (!r.ok) return void this.banner(`Cannot open ${path}: ${(await r.json()).error}`)
     const { text, mtimeMs } = await r.json()
     if (this.crepe) await this.crepe.destroy()
+    this.crepe = null
     this.dropPdf()
     const host = this.q('.editor')
     host.replaceChildren()
@@ -860,6 +867,8 @@ class Desk {
     const lead = rest.match(/^\s*/)[0] // blank lines after the frontmatter stay as they are
     const bodyMd = rest.slice(lead.length).replace(/\s+$/, '')
     Object.assign(this, { path, saved: text, mtimeMs, front: (m ? m[0] : '') + lead, body: bodyMd })
+    // The fences must close their own line, or the block is not frontmatter to edit.
+    this.showProps(Boolean(m), !m || /\n$/.test(m[0]) || rest === '')
     if (this.tabs.length === 0) ((this.tabs = [path]), (this.cur = 0))
     else this.tabs[this.cur] = path
     if (this.index === active) renderTabs()
@@ -881,14 +890,17 @@ class Desk {
     crepe.editor.use(obsidian)
     await crepe.create()
     this.crepe = crepe
+    this.props?.setDisabled(false)
     this.base = fromEditor(crepe.getMarkdown())
     // Saving keeps every untouched block byte for byte; that needs the editor's
     // view to line up block by block with the file, else open read-only.
     if (!aligned(bodyMd, this.base)) {
       crepe.setReadonly(true)
+      this.props?.setDisabled(true)
       this.banner('Read-only: saving from here could change parts of this note you did not edit.', [
         ['Edit anyway', () => {
           crepe.setReadonly(false)
+          this.props?.setDisabled(false)
           this.banner(null)
         }],
       ])
@@ -910,6 +922,7 @@ class Desk {
     this.q('.empty').hidden = true
     this.banner(null)
     Object.assign(this, { path, saved: '', mtimeMs: notes[path], front: '', body: '', base: '' })
+    this.showProps(false)
     const src = `/api/file?path=${encodeURIComponent(path)}&v=${notes[path]}`
     const box = document.createElement('div')
     box.className = 'viewer'
@@ -938,6 +951,24 @@ class Desk {
     remember()
     this.fitTables()
     this.status('')
+  }
+
+  // The note's properties as fields above it. Reopening the same note with the
+  // same block (a save elsewhere, a change on disk) keeps the form and its focus.
+  showProps(on, ended = true) {
+    const box = this.q('.props')
+    if (!on) return void ((box.hidden = true), box.replaceChildren(), (box.dataset.for = ''), (this.props = null))
+    const key = `${this.path}\n${this.front}`
+    if (box.dataset.for === key && this.props) return
+    box.hidden = false
+    // Disabled until the editor is up: a save needs it.
+    this.props = propsForm(box, {
+      get: () => this.front,
+      set: front => ((this.front = front), (box.dataset.for = `${this.path}\n${front}`), this.schedule()),
+      ended,
+    })
+    box.dataset.for = key
+    if (!this.crepe) this.props.setDisabled(true)
   }
 
   current() {
@@ -1535,6 +1566,7 @@ function editorInUse() {
 window.addEventListener('keydown', ev => {
   if (!(ev.metaKey || ev.ctrlKey)) return
   if (!ev.altKey && !ev.defaultPrevented && (ev.code === 'KeyZ' || ev.code === 'KeyY')) {
+    if (document.activeElement?.closest?.('.props')) return // a field's own undo
     const pane = editorInUse()
     if (!pane) return
     ev.preventDefault()
