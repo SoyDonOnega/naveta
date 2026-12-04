@@ -247,6 +247,9 @@ export async function showPdf(box, src, desk) {
     box.classList.toggle('placing', Boolean(tool))
     box.dataset.tool = tool ?? ''
   }
+  // Marks and typed fields not yet saved are unsaved work: a change on disk
+  // asks before it reloads the PDF (see the desk's isDirty).
+  desk.pdfUnsaved = () => (desk.path === path ? items.length + filled.size : 0)
   const changed = () => {
     const n = items.length + filled.size
     tSave.hidden = n === 0

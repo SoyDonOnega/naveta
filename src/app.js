@@ -667,7 +667,7 @@ class Desk {
 
   // --- live sync
   isDirty() {
-    if (this.timer !== null || this.saving) return true
+    if (this.timer !== null || this.saving || this.pdfUnsaved?.() > 0) return true
     const cur = this.current()
     return cur !== null && cur.text !== this.saved
   }
@@ -914,6 +914,7 @@ class Desk {
   dropPdf() {
     this.pdf?.then(d => d?.destroy())
     this.pdf = null
+    this.pdfUnsaved = null
     this.csv = null // a CSV table is dropped with the other viewers
   }
 

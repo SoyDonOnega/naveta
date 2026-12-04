@@ -44,3 +44,4 @@ Preconditions: the journey writes `Work/Form.pdf` with pdf-lib: text field `name
 - The real print dialog cannot be driven headless; the journey stops at what would be printed.
 - Typed field values that are not saved are lost when the PDF is left, as marks are.
 - Leaving a PDF frees it; a page error there fails the journey.
+- Marks and typed fields not yet saved count as unsaved work: when the PDF changes on disk, a banner asks instead of reloading it. Before this, the 1.5 s check reloaded the PDF and dropped them; it showed up as a timeout on slow CI runners.

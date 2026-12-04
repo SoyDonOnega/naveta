@@ -27,6 +27,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ### Fixed
 
+- A PDF with shapes, signatures or typed fields not yet saved is no longer reloaded when it changes on disk (a sync, another app); a banner asks first, as for notes.
 - A wiki link with brackets in its name or heading (`[[Tax (VAT)]]`) is written back unchanged; a save could change it before.
 - Leaving a PDF frees it again; it raised an error before and kept the document in memory.
 - With the sidebar open, the path bar shows the whole path and the PDF tools step aside until the sidebar closes. In a narrow window the path bar shortens the file name instead of covering the PDF tools.

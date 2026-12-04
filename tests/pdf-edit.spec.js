@@ -215,6 +215,20 @@ test('typed form fields and a shape are written into the PDF on one Save; the fi
   expect(backups.length).toBeGreaterThan(0)
 })
 
+test('typed fields are not thrown away when the PDF changes on disk', async ({ page }) => {
+  const file = join(n.vaults, 'Work', 'Form.pdf')
+  await formPdf(file)
+  const { desk, layer } = await openForm(page)
+  await layer.locator('.textWidgetAnnotation input').fill('kept')
+  await expect(desk.locator('.pdf-save')).toHaveText('Save (1)')
+  const later = new Date(Date.now() + 5000)
+  await utimes(file, later, later)
+  // The page checks open files every 1.5 s: it asks instead of reloading.
+  await expect(desk.locator('.banner:not([hidden])')).toContainText('changed on disk', { timeout: 5000 })
+  await expect(desk.locator('.pdf-save')).toHaveText('Save (1)')
+  await expect(layer.locator('.textWidgetAnnotation input')).toHaveValue('kept')
+})
+
 test('a form that changed on disk is not saved, and Save stays to try again', async ({ page }) => {
   const file = join(n.vaults, 'Work', 'Form.pdf')
   await formPdf(file)
