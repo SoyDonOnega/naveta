@@ -154,7 +154,7 @@ Where notes usually live on a Mac:
 | Where | Folder |
 |---|---|
 | Local | `~/Documents/...` |
-| iCloud (Obsidian) | `~/Library/Mobile Documents/iCloud~md~obsidian/Documents` |
+| iCloud Drive | *iCloud Drive* in Finder (`/naveta iCloud` finds it) |
 | OneDrive | `~/Library/CloudStorage/OneDrive-<account>/...` |
 | Google Drive | `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/...` |
 
