@@ -1,0 +1,8 @@
+{
+  "enabledPlugins": {
+    "pstack@onepack": true,
+    "pstack@skills-dir": true,
+    "egm@onepack": true,
+    "egm@skills-dir": true
+  }
+}

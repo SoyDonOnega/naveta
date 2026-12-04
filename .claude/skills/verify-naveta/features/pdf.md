@@ -1,0 +1,35 @@
+# PDFs
+
+A PDF opens in Naveta's own viewer as one card under the path bar: page number on the left with the drawing tools (shape, signature, colour), zoom, download and print on the right. Shapes and signatures float until Save, which writes them into the file after backing up the original. Every signature drawn is kept to pick again. Print sends only the pages, one per sheet.
+
+## Sub-features
+
+- `pdf-view` pages, page number, selectable text.
+- `pdf-zoom` zoom in and out.
+- `pdf-shape` a shape in the chosen colour; the shape tool ends after one shape.
+- `pdf-signature` place a saved signature; draw a new one in the pad.
+- `pdf-save` Save writes the marks into the file and backs up the original.
+- `pdf-print` print renders every page and leaves nothing behind.
+
+## How to get to it (user POV)
+
+- Click a PDF in the sidebar, or open `/?p=<path>.pdf`.
+- The buttons in the card's header bar.
+
+## Driving it with control.mjs
+
+Preconditions: a fresh run; the journey writes a two-page `Work/Contract.pdf` and one saved signature in `localStorage` (`naveta-signatures`).
+
+- **View.** `.pdf-at` reads `1 / 2`; the first `.textLayer` contains `Contract`.
+- **Zoom.** `Zoom in` gives `120%`, `Zoom out` back to `100%`.
+- **Shape.** `Colour` → `red`, `Shape: drag on the page`, drag on the page. `.pdf-hint` is empty after the drag.
+- **Signature.** `Signature` → the first `.pdf-sig`, click on the page. `.pdf-save` reads `Save (2)`.
+- **Save.** Click `.pdf-save`. It hides, the file's bytes differ from before, and `$TMPDIR/naveta-backups` holds `*-Contract.pdf`.
+- **Print.** Replace `window.print` to count `.pdf-printout img` (2) and click `Print`. No `.pdf-printout` remains.
+- **Proof.** `journeys/pdf.mjs`: screenshots before and after Save.
+
+## Gotchas
+
+- Wait for the desk to stop sliding (`settle()`) before clicking on the page, or marks land in the wrong place.
+- The real print dialog cannot be driven headless; the journey stops at what would be printed.
+- Leaving a PDF frees it; a page error there fails the journey.

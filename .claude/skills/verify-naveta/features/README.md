@@ -1,0 +1,17 @@
+# Naveta verification map
+
+One file per user-facing feature. Each says what the user sees, how they reach it, how its journey drives it and what proves it. Update the file before changing the feature.
+
+## Baseline
+
+- A run from `control.mjs launch`: demo vaults Work, Ideas, Code and Home, in that desk order, on a free port.
+- `control.mjs doctor <run>` passes.
+- Each journey starts from a fresh page load; journeys may leave changes in the run's vault copy, so run them in one launch only when they touch different files.
+
+## Features
+
+- [Edit and save](./edit-save.md): typing in a note saves only what changed; undo restores the file.
+- [Desks](./desks.md): one desk per vault, swiped sideways in a circle.
+- [Search](./search.md): find a note by name, and words inside notes.
+- [Images in notes](./images.md): paste or drop an image; it is kept in the vault and embedded.
+- [PDFs](./pdf.md): view, zoom, shapes and signatures saved into the file, print.
