@@ -38,6 +38,7 @@ test('a shape in the chosen colour and a saved signature are written into the PD
   await page.mouse.move(box.x + 300, box.y + 340, { steps: 5 })
   await page.mouse.up()
   await expect(desk.locator('.pdf-marks g').first()).toHaveAttribute('stroke', 'rgb(199,41,41)')
+  await expect(desk.locator('.pdf-hint')).toBeEmpty()
   // Signature: the saved one, from the drop-down
   await desk.getByTitle('Signature', { exact: true }).click()
   await desk.locator('.pdf-sig').first().click()

@@ -327,7 +327,7 @@ export async function showPdf(box, src, desk) {
       const it = add({ type: shape, page: n, x1: x, y1: y, x2: x, y2: y, color })
       drag(slot, ev, (dx, dy) => ((it.x2 = x + dx), (it.y2 = y + dy), paint(n)), () => {
         if (Math.hypot(it.x2 - it.x1, it.y2 - it.y1) < 3) remove(it)
-        else select(it)
+        else (select(it), pick(null))
       })
       return
     }
