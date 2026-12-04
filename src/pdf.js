@@ -22,7 +22,7 @@ const signatures = () => {
 const keepSignatures = list => localStorage.setItem(SIGN_KEY, JSON.stringify(list))
 const sigPath = sig => sig.strokes.map(st => `M${st.map(p => p.join(' ')).join(' L')}`).join(' ')
 
-// Returns the pdf.js document, to destroy it later.
+// Returns pdf.js's loading task; destroying it frees the document.
 export async function showPdf(box, src, desk) {
   const path = desk.path
   const name = path.split('/').pop()
@@ -130,7 +130,8 @@ export async function showPdf(box, src, desk) {
 
   const pdfjs = await import('pdfjs-dist')
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs'
-  const doc = await pdfjs.getDocument({ url: src }).promise
+  const task = pdfjs.getDocument({ url: src })
+  const doc = await task.promise
   const first = (await doc.getPage(1)).getViewport({ scale: 1 })
   let zoom = 1 // 1 = the width of the card
   const fit = () => (pages.clientWidth - 32) / first.width
@@ -496,5 +497,5 @@ export async function showPdf(box, src, desk) {
       btn.disabled = false
     }
   }
-  return doc
+  return task
 }

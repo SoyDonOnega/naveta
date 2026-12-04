@@ -7,8 +7,17 @@ import { expect, test } from '@playwright/test'
 import { settled, startNaveta } from './naveta.js'
 
 let n
-test.beforeEach(async () => (n = await startNaveta()))
-test.afterEach(async () => n.stop())
+const errors = []
+test.beforeEach(async ({ page }) => {
+  n = await startNaveta()
+  errors.length = 0
+  page.on('pageerror', e => errors.push(e.message))
+})
+test.afterEach(async () => {
+  const seen = [...errors]
+  await n.stop()
+  expect(seen).toEqual([])
+})
 
 test('a shape in the chosen colour and a saved signature are written into the PDF on Save', async ({ page, browser }) => {
   const maker = await browser.newPage()
