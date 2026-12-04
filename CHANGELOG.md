@@ -37,7 +37,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - A second Naveta on a port in use stops with a clear message instead of crashing.
 - Saving a PDF is no longer taken for a change on disk while the answer is on the way (a banner could ask, or the PDF reload mid-save).
 - Leaving a note while its save is still on the way no longer spoils the next note: Naveta waits for that save, which could otherwise land after the next note opened and refuse its first save as "changed on disk".
-- On load the desk is in place at once instead of sliding in from the right. The slide swept the sidebar's edge under a still pointer, which opened the sidebar over the PDF tools.
+- The sidebar no longer opens by itself when a page loads. It opens on a real pointer move over the left edge: a browser can report the pointer over the edge on load without any movement. A pointer that leaves before the sidebar has slid in closes it too. On load the desk is also in place at once instead of sliding in from the right.
 
 ## [0.1.1] - 2026-12-04
 

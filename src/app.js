@@ -435,13 +435,25 @@ class Desk {
     const openSide = () => (el.classList.add('side-open'), document.body.classList.add('side-shown'))
     const closeSide = () => (el.classList.remove('side-open'), document.body.classList.remove('side-shown'))
     this.closeSide = closeSide
-    this.q('.edge').addEventListener('mouseenter', openSide)
+    // A real move, not mouseenter: the browser can report a pointer over the edge
+    // on load without any movement, and the sidebar would open on its own.
+    this.q('.edge').addEventListener('pointermove', openSide)
     this.q('.side').addEventListener('mouseleave', ev => {
       // A right-click menu or a dialog opened from the sidebar (new note, move,
       // rename, delete) keeps it open; it closes after them if the pointer left.
       if (sideBusy()) return
       if (!this.q('.search').matches(':focus') || ev.relatedTarget) closeSide()
     })
+    // A pointer that left before the sidebar slid under it never leaves it: a move
+    // past its full width closes it too.
+    window.addEventListener(
+      'pointermove',
+      ev => {
+        if (!el.classList.contains('side-open') || sideBusy() || this.q('.search').matches(':focus')) return
+        if (ev.clientX > this.q('.side').offsetWidth) closeSide()
+      },
+      { passive: true },
+    )
     this.drawTree()
   }
 

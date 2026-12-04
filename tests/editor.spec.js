@@ -183,7 +183,7 @@ test('an image pasted or dropped into a note is kept in the vault and embedded w
   await expect.poll(() => editor.locator('img[src*="chart.png"]').first().evaluate(i => i.naturalWidth)).toBe(1)
 })
 
-test('the first desk is in place on load, so a still pointer does not open the sidebar', async ({ page }) => {
+test('on load the desk is in place and the sidebar stays shut; moving to the left edge opens it', async ({ page }) => {
   // Every frame from the start: the desk never slides in under the pointer.
   await page.addInitScript(() => {
     window.deskXs = []
@@ -198,5 +198,10 @@ test('the first desk is in place on load, so a still pointer does not open the s
   await page.mouse.move(640, 400)
   await expect.poll(() => page.evaluate(() => window.deskXs.length)).toBe(30)
   expect(new Set(await page.evaluate(() => window.deskXs))).toEqual(new Set([0]))
+  await expect(page.locator('body')).not.toHaveClass(/side-shown/)
+  // A real move to the left edge still opens it, and leaving closes it.
+  await page.mouse.move(6, 400, { steps: 4 })
+  await expect(page.locator('body')).toHaveClass(/side-shown/)
+  await page.mouse.move(900, 400, { steps: 4 })
   await expect(page.locator('body')).not.toHaveClass(/side-shown/)
 })
