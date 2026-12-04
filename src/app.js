@@ -928,7 +928,10 @@ class Desk {
       this.tableStyle = document.createElement('style')
       document.head.append(this.tableStyle)
     }
-    if (!root) return void (this.tableStyle.textContent = '')
+    // Measure without the previous rules: a cell tightened by the last fit
+    // would otherwise report the tight padding, and the new widths come out short.
+    this.tableStyle.textContent = ''
+    if (!root) return
     const side = this.index === -1 ? '.right' : '.main'
     const scope = `.desk[data-vault="${CSS.escape(this.vault)}"] > ${side} .ProseMirror`
     const ctx = (Desk.measure ??= document.createElement('canvas').getContext('2d'))
@@ -942,11 +945,13 @@ class Desk {
       if (!cols || avail <= 0) return
       const want = []
       const words = []
+      const plains = []
       const ink = []
       let pad = 0
       for (let j = 0; j < cols; j++) {
         let natural = 0
         let word = 0
+        let plainMax = 0
         let total = 0
         for (const r of rows) {
           const cell = r.cells[j]
@@ -963,9 +968,11 @@ class Desk {
             const plain = /^[\p{L}'’]+[.,;:!?)]*$/u.test(w)
             const x = ctx.measureText(w).width
             word = Math.max(word, (plain || x <= 100 ? x : 70) + pad)
+            if (plain) plainMax = Math.max(plainMax, x)
           }
         }
         words.push(Math.min(Math.ceil(word) + 4, 160))
+        plains.push(Math.ceil(plainMax))
         want.push(Math.min(natural, avail * 0.7))
         ink.push(total)
       }
@@ -995,7 +1002,7 @@ class Desk {
       }
       // The column with most text keeps at least 45% of the width (or what it
       // needs): the others give up room, first with tighter cells, then down
-      // to 60 px each, where their longest words may wrap.
+      // to their longest plain word (links, paths and code wrap; words never).
       const main = ink.indexOf(Math.max(...ink))
       const target = Math.min(want[main], avail * 0.45)
       const others = () => sum(words) - words[main]
@@ -1007,7 +1014,7 @@ class Desk {
         const room = avail - Math.max(words[main], target)
         if (others() > room) {
           const f = room / others()
-          for (let j = 0; j < cols; j++) if (j !== main) words[j] = Math.max(60, Math.floor(words[j] * f))
+          for (let j = 0; j < cols; j++) if (j !== main) words[j] = Math.max(plains[j] + Math.min(pad, TIGHT) + 4, 40, Math.floor(words[j] * f))
         }
       }
       // Each column starts at its longest word; the room left goes to the columns
@@ -1175,6 +1182,14 @@ function updatePath(dir, relabel = false) {
     } else if (old) {
       old.remove()
     }
+    // The box takes the new name's width at once, with a short transition,
+    // instead of keeping the old name's width until it has slid away.
+    // Fixed only while the names slide; then back to auto, so a late font or
+    // a desk's own font never leaves the name cut.
+    const cs = getComputedStyle(nu)
+    vw.style.width = `${Math.ceil(nu.getBoundingClientRect().width + parseFloat(cs.marginRight || 0))}px`
+    clearTimeout(vw.free)
+    vw.free = setTimeout(() => (vw.style.width = ''), 400)
   }
   const parts = d.path ? d.path.replace(/\.md$/i, '').split('/') : [d.vault]
   const folder = parts.length > 2 ? parts[parts.length - 2] : ''
