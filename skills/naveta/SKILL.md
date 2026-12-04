@@ -15,7 +15,7 @@ Paths in this file are relative to the skill root (the folder that contains this
 
 ## When invoked
 
-1. **Find the install.** Read `install.json` next to this file: `folder` is the Naveta folder, `port` gives the address `http://127.0.0.1:<port>`. No `install.json`: look for a `naveta` entry in the project's `.claude/launch.json` (its `server.js` path gives the folder).
+1. **Find the install.** Read `install.json` next to this file: `folder` is the Naveta folder, `port` gives the address `http://127.0.0.1:<port>`. No `install.json`: look for an entry whose name starts with `naveta` in the project's `.claude/launch.json` (its `server.js` path gives the folder).
    - Nothing found, or the argument is `setup`: follow `SETUP_AGENT.md` in the Naveta folder (clone `https://github.com/SoyDonOnega/naveta` first if there is no folder), then come back to step 2.
 2. **Start it.** If the address already answers, check it is this Naveta: `/api/config` must give the same `folder` as `install.json`. Then reuse it. If something else answers there, say so in one line, do not open it, and leave it running. Otherwise start `node <folder>/server.js` in the background (see *Harness notes*) and wait until the address answers. Open the address in the agent's browser panel.
 3. **Read the argument** and do one of these:
@@ -49,7 +49,7 @@ Paths in this file are relative to the skill root (the folder that contains this
 ## Harness notes
 
 - Start and stop: any agent can run `node <folder>/server.js` as a background process and stop that process to restart. Where the harness has a dev-server tool, use it.
-- Claude Code (desktop app): the setup adds a `naveta` entry to `.claude/launch.json`, and `root.js --open` one entry per extra folder (`naveta <Name>`); start one with `preview_start` and its entry name (it opens a tab in the browser pane), restart with `preview_stop` and `preview_start`, and `navigate` a tab to a note's address.
+- Claude Code (desktop app): the setup adds a `naveta: <Folder>` entry to `.claude/launch.json`, named after the folder it opens, and `root.js --open` one entry per extra folder (`naveta: <Name>`); start one with `preview_start` and its entry name (it opens a tab in the browser pane), restart with `preview_stop` and `preview_start`, and `navigate` a tab to a note's address.
 - VS Code (GitHub Copilot and other agents in it): open the address in the Simple Browser (command `simpleBrowser.show`), beside the chat.
 - Cursor: open the address in its built-in browser.
 - No browser panel (a terminal agent such as Codex CLI): open the address in the default browser (`open` on macOS, `xdg-open` on Linux, `start` on Windows).

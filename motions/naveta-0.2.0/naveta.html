@@ -134,13 +134,13 @@ body.render .bar, body.render .hint { display: none; }
         <div class="abs agent" style="left:140px; top:310px; width:720px; height:560px;"
              data-a='[["opacity",7.6,8.1,0,1],["y",7.6,8.2,30,0]]'>
           <div class="d">Claude Code</div><br>
-          <div data-a='[["opacity",9.2,9.5,0,1]]'><span class="p">›</span> add a risk to the launch plan</div>
-          <div data-a='[["opacity",10.1,10.4,0,1]]'><span class="d">✻ Editing launch-plan.md</span></div><br>
-          <div data-a='[["opacity",13.4,13.7,0,1]]'><span class="p">›</span> what is still open?</div>
-          <div data-a='[["opacity",14.3,14.6,0,1]]'><span class="d">One risk: the robot asks</span></div>
-          <div data-a='[["opacity",14.3,14.6,0,1]]'><span class="d">for a raise.</span></div><br>
-          <div data-a='[["opacity",15.6,15.9,0,1]]'><span class="p">›</span> put it in the table, due Friday</div>
-          <div data-a='[["opacity",16.4,16.7,0,1]]'><span class="d">✻ Editing launch-plan.md</span></div>
+          <div><span class="p" style="opacity:0;" data-a='[["opacity",8.3,8.31,0,1]]'>›</span> <span id="u1"></span><span id="c1" style="display:inline-block; width:12px; height:26px; margin-left:2px; vertical-align:-4px; background:#CFCFCF; opacity:0;"></span></div>
+          <div><span class="d" id="a1"></span></div><br>
+          <div><span class="p" style="opacity:0;" data-a='[["opacity",12.5,12.51,0,1]]'>›</span> <span id="u2"></span><span id="c2" style="display:inline-block; width:12px; height:26px; margin-left:2px; vertical-align:-4px; background:#CFCFCF; opacity:0;"></span></div>
+          <div><span class="d" id="a2"></span></div>
+          <div><span class="d" id="a3"></span></div><br>
+          <div><span class="p" style="opacity:0;" data-a='[["opacity",14.8,14.81,0,1]]'>›</span> <span id="u3"></span><span id="c3" style="display:inline-block; width:12px; height:26px; margin-left:2px; vertical-align:-4px; background:#CFCFCF; opacity:0;"></span></div>
+          <div><span class="d" id="a4"></span></div>
         </div>
         <div class="abs box" style="left:920px; top:310px; width:860px; height:560px; padding:36px 40px; box-sizing:border-box;"
              data-a='[["opacity",8.4,8.9,0,1],["y",8.4,9.0,30,0]]'>
@@ -407,6 +407,15 @@ body.render .bar, body.render .hint { display: none; }
   const typeIn = (id, text, t0, dt) => { const el = $(id); el.textContent = text; el.style.cssText = 'display:inline-block; vertical-align:bottom; overflow:hidden; white-space:pre; width:0ch;'; A(el, [...text].map((_, i) => ["width", t0 + i * dt, t0 + i * dt + 0.01, i, i + 1, "ch"])); };
   typeIn('ask1', '/naveta look at what is in Home', 54.0, 0.05);
   typeIn('ask2', 'and give it a look', 55.75, 0.05);
+  // S1: you type each request (with a caret) and send it; the agent writes its answer back.
+  const ask = (n, text, t0, sent) => { typeIn('u' + n, text, t0, 0.04); A($('c' + n), [["opacity", t0 - 0.1, t0 - 0.09, 0, 1], ["opacity", sent, sent + 0.01, 1, 0]]); };
+  ask(1, 'add a risk to the launch plan', 8.4, 9.7);
+  typeIn('a1', '✻ Editing launch-plan.md', 10.1, 0.02);
+  ask(2, 'what is still open?', 12.6, 13.5);
+  typeIn('a2', 'One risk: the robot asks', 14.0, 0.02);
+  typeIn('a3', 'for a raise.', 14.5, 0.02);
+  ask(3, 'put it in the table, due Friday', 14.9, 16.2);
+  typeIn('a4', '✻ Editing launch-plan.md', 16.4, 0.02);
   A($('caret1'), [["opacity", 53.9, 54.0, 0, 1], ["opacity", 55.7, 55.71, 1, 0]]);
   A($('caret2'), [["opacity", 55.7, 55.71, 0, 1], ["opacity", 56.6, 56.65, 1, 0], ["opacity", 56.75, 56.8, 0, 1], ["opacity", 56.9, 56.95, 1, 0]]);
   A($('spin'), [["rotate", 57.0, 58.0, 0, 360, "deg"]]);

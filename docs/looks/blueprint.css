@@ -1,0 +1,17 @@
+/* Naveta look: blueprint. Demo vault "Work"; replace Work with your vault's name.
+   Goes in custom/custom.css. Its entry in naveta.config.json "vaults":
+   {"name": "Work", "preset": "mono", "shape": "square", "visor": "#EAF2FF", "bg": "#0F3A6E", "side": "#0C3260", "ink": "#EAF2FF", "sub": "#A9C3E6", "line": "#6F95C6", "tone": "#FFFFFF", "font": "'JetBrains Mono', Menlo, monospace", "size": "14px", "leading": "1.7", "radius": "0", "texture": "linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px) 0 0 / 32px 32px"}
+*/
+
+/* blueprint: a technical drawing. Grid paper, condensed capitals, dashed lines, white ink only */
+.desk[data-vault="Work"] .milkdown h1 { font-family: 'Avenir Next Condensed', 'Arial Narrow', sans-serif; font-weight: 500; font-size: 58px !important; text-transform: uppercase; letter-spacing: .06em; }
+.desk[data-vault="Work"] .milkdown h2 { font-size: 12px !important; letter-spacing: .24em; text-transform: uppercase; color: #FFFFFF !important; border-top: 1px dashed #A9C3E6 !important; }
+.desk[data-vault="Work"] .milkdown h2::before { content: '\25B8  '; }
+.desk[data-vault="Work"] .milkdown td, .desk[data-vault="Work"] .milkdown th { border: 1px dashed #A9C3E6 !important; }
+.desk[data-vault="Work"] .milkdown table { border: 2px solid #EAF2FF !important; }
+.desk[data-vault="Work"] .milkdown th { color: #FFFFFF !important; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; }
+.desk[data-vault="Work"] .milkdown blockquote { border-left: 2px dashed #EAF2FF !important; color: #EAF2FF; }
+.desk[data-vault="Work"] .milkdown a { color: #FFFFFF; text-decoration-style: dashed; }
+body[data-desk="Work"] #visor { background: #0F3A6E; border: 2px solid #EAF2FF; border-radius: 0; box-shadow: none; color: #A9C3E6;
+  font-family: 'JetBrains Mono', Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; backdrop-filter: none; }
+body[data-desk="Work"] #visor .v, body[data-desk="Work"] #visor .n { color: #FFFFFF; }

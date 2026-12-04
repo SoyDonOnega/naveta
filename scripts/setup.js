@@ -2,7 +2,7 @@
 // naveta setup: finds your vaults, writes naveta.config.json, builds the
 // editor and installs the /naveta skill in the folder you open in your
 // coding agent (Claude Code, Codex, GitHub Copilot, Cursor...). It also adds
-// a `naveta` entry to .claude/launch.json for Claude Code's browser pane.
+// a `naveta: <folder>` entry to .claude/launch.json for Claude Code's browser pane.
 //
 //   npm run setup                                   asks for the paths
 //   npm run setup -- --root <folder> --project <folder> [--port 4321] [--yes]
@@ -95,9 +95,14 @@ execSync('npm run build --silent', { cwd: HERE, stdio: 'inherit' })
 const project = expand(args.project ?? (await ask('Folder you open in your coding agent (the /naveta skill goes there)', join(root))))
 const launchPath = join(project, '.claude', 'launch.json')
 const launch = JSON.parse(await readFile(launchPath, 'utf8').catch(() => '{"version":"0.0.1","configurations":[]}'))
-launch.configurations = (launch.configurations ?? []).filter(c => c.name !== 'naveta')
+// Named after the folder (`naveta: Notes`), so several Navetas tell apart in the list
+// of servers. Replaces the main entry, whatever it was called before.
+const icloud = join(homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs')
+const entry = `naveta: ${resolve(root) === icloud ? 'iCloud' : basename(root)}`
+const server = join(HERE, 'server.js')
+launch.configurations = (launch.configurations ?? []).filter(c => c.name !== entry && !(c.name?.startsWith('naveta') && c.runtimeArgs?.length === 1 && c.runtimeArgs[0] === server))
 launch.configurations.push({
-  name: 'naveta',
+  name: entry,
   runtimeExecutable: 'node',
   runtimeArgs: [join(HERE, 'server.js')],
   port,

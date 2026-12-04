@@ -36,12 +36,12 @@ const cues = [
   [3.55, 'glass', -8],
   [4.5, 'switch', -8],                                       // white turns to black
   [5.15, 'swish', -5, { rate: 0.35 }],
-  // S1: you write to the agent, the agent edits the .md, you tick a box.
-  [9.2, 'typing', -9, { d: 0.8 }],
+  // S1: you type to the agent and send it, the agent edits the .md, you tick a box.
+  [8.4, 'typing', -9, { d: 1.2 }], [9.7, 'key', -6],
   [10.8, 'blip', -14, { d: 0.4 }],
   [12.2, 'toggle', -6],
-  [13.4, 'typing', -9, { ss: 1, d: 0.8 }],
-  [15.6, 'typing', -9, { ss: 2, d: 0.8 }],
+  [12.6, 'typing', -9, { ss: 1, d: 0.8 }], [13.5, 'key', -6],
+  [14.9, 'typing', -9, { ss: 1.5, d: 1.25 }], [16.2, 'key', -6],
   [16.9, 'blip', -14, { d: 0.4 }],
   // S2: each Markdown line becomes part of the page.
   ...Array.from({ length: 7 }, (_, i) => [21.3 + i * 0.6, 'page-short', -14, { rate: 1 + (i % 3) * 0.08 }]),

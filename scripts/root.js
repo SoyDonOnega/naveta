@@ -7,7 +7,7 @@
 //   node scripts/root.js <name> [--from <folder>]          lists folders with that name
 //   node scripts/root.js --open <folder> [--project <dir>]  the Naveta for that folder:
 //        reuses the one that already opens it, or makes a new one (its own
-//        config in instances/, the next free port, and a `naveta <Name>` entry
+//        config in instances/, the next free port, and a `naveta: <Name>` entry
 //        in <dir>/.claude/launch.json for Claude Code's browser pane)
 //   node scripts/root.js --desks all|vaults <folder>        which subfolders are desks:
 //        every one, or only the Obsidian vaults when there are any (default)
@@ -101,11 +101,14 @@ if (flag('--open')) {
     await writeFile(file, `${JSON.stringify(config, null, 2)}\n`)
     hit = { file, config }
   }
-  const entry = hit.file === MAIN ? 'naveta' : `naveta ${name}`
+  // Named after the folder (`naveta: Notes`), so several Navetas tell apart in the list of servers.
+  const entry = `naveta: ${name}`
   if (argv.includes('--project')) {
     const launchPath = join(expand(flag('--project')), '.claude', 'launch.json')
     const launch = (await readJson(launchPath)) ?? { version: '0.0.1', configurations: [] }
-    launch.configurations = (launch.configurations ?? []).filter(c => c.name !== entry)
+    // Also drops the entry this Naveta had under an older name (`naveta`, `naveta Notes`).
+    const old = hit.file === MAIN ? ['naveta'] : [`naveta ${name}`]
+    launch.configurations = (launch.configurations ?? []).filter(c => c.name !== entry && !old.includes(c.name))
     launch.configurations.push({
       name: entry,
       runtimeExecutable: 'node',

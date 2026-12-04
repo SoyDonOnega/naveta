@@ -1,0 +1,20 @@
+/* Naveta look: magazine. Demo vault "Work"; replace Work with your vault's name.
+   Goes in custom/custom.css. Its entry in naveta.config.json "vaults":
+   {"name": "Work", "preset": "serif", "shape": "square", "visor": "#C8102E", "bg": "#F3EEE3", "side": "#ECE5D6", "ink": "#1A1A1A", "sub": "#6B6255", "line": "#1A1A1A", "tone": "#C8102E", "font": "'Iowan Old Style', 'New York', Georgia, serif", "size": "17px", "leading": "1.7", "radius": "0", "texture": "none"}
+*/
+
+/* magazine: a printed feature. Italic serif headline, a standfirst, small-caps section rules, a ruled table and a pull quote */
+.desk[data-vault="Work"] .milkdown h1 { font-style: italic; font-weight: 600; font-size: 64px !important; letter-spacing: -.01em; line-height: 1; }
+.desk[data-vault="Work"] .milkdown h1 + p { font-size: 1.3em; font-style: italic; color: #6B6255; }
+.desk[data-vault="Work"] .milkdown h2 { font-family: Inter, 'Helvetica Neue', Arial, sans-serif; font-size: 12px !important; font-weight: 600; letter-spacing: .3em;
+  text-transform: uppercase; color: #C8102E !important; border-top: 3px solid #1A1A1A !important; padding-top: 10px !important; }
+.desk[data-vault="Work"] .milkdown td, .desk[data-vault="Work"] .milkdown th { border-width: 0 0 1px 0 !important; border-color: #1A1A1A !important; }
+.desk[data-vault="Work"] .milkdown th { font-family: Inter, 'Helvetica Neue', Arial, sans-serif; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #1A1A1A !important; border-bottom-width: 2px !important; }
+.desk[data-vault="Work"] .milkdown table { border: 0 !important; }
+.desk[data-vault="Work"] .milkdown blockquote { border: 0 !important; border-top: 1px solid #1A1A1A !important; border-bottom: 1px solid #1A1A1A !important;
+  padding: 18px 0 !important; text-align: center; font-size: 1.45em; font-style: italic; color: #1A1A1A; }
+.desk[data-vault="Work"] .milkdown blockquote::before { content: '\201C'; display: block; color: #C8102E; font-size: 2em; line-height: .6; background: none; position: static; width: auto; }
+body[data-desk="Work"] #visor { background: transparent; border: 0; border-top: 3px solid #1A1A1A; border-bottom: 1px solid #1A1A1A; border-radius: 0; box-shadow: none;
+  font-family: Inter, 'Helvetica Neue', Arial, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #6B6255; backdrop-filter: none; }
+body[data-desk="Work"] #visor .v { color: #C8102E; }
+body[data-desk="Work"] #visor .n { color: #1A1A1A; }

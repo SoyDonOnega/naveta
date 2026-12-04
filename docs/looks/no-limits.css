@@ -1,0 +1,22 @@
+/* Naveta look: no limits. Demo vault "Work"; replace Work with your vault's name.
+   Goes in custom/custom.css. Its entry in naveta.config.json "vaults":
+   {"name": "Work", "preset": "rounded", "shape": "square", "visor": "#00F0FF", "bg": "#12002A", "side": "#1A0638", "ink": "#FFFFFF", "sub": "#F6D7FF", "line": "#00F0FF", "tone": "#FFE66D", "font": "ui-rounded, 'SF Pro Rounded', Nunito, sans-serif", "size": "17px", "leading": "1.7", "radius": "14px", "texture": "linear-gradient(#1A0638 0%, #5B0E7A 34%, #FF3EA5 62%, #FFB347 72%, #12002A 72%) fixed"}
+*/
+
+/* no limits: "surprise me". A synthwave sunset, a chrome headline, a neon card, sticky notes and a speech bubble; still the same Markdown */
+.desk[data-vault="Work"] .main .milkdown { background: rgba(18,0,42,.78); border: 2px solid #00F0FF; border-radius: 22px; box-shadow: 0 0 28px #00F0FF88; padding: 8px 40px 32px; margin: 12px auto 48px; max-width: 820px; box-sizing: border-box; }
+.desk[data-vault="Work"] .milkdown h1 { font-family: 'Avenir Next Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 84px !important; text-transform: uppercase; line-height: .95;
+  background: linear-gradient(#FFFFFF 0%, #C8F7FF 45%, #7A5CFF 55%, #FF6FB5 100%); -webkit-background-clip: text; background-clip: text; color: transparent !important;
+  filter: drop-shadow(4px 4px 0 #FF3EA5) drop-shadow(-2px -2px 0 #00F0FF); transform: rotate(-2deg); transform-origin: left; }
+.desk[data-vault="Work"] .milkdown h2 { display: inline-block; background: #00F0FF; color: #1A0638 !important; font-size: 13px !important; font-weight: 800; letter-spacing: .22em;
+  text-transform: uppercase; padding: 3px 12px !important; border: 0 !important; border-radius: 999px; }
+.desk[data-vault="Work"] .milkdown th { color: #FFE66D !important; }
+.desk[data-vault="Work"] .milkdown td, .desk[data-vault="Work"] .milkdown th { border-color: #00F0FF66 !important; }
+.desk[data-vault="Work"] .milkdown .milkdown-list-item-block { display: inline-block; margin: 6px 10px 6px 0; padding: 4px 14px; background: #FFE66D; color: #2B1B00; box-shadow: 5px 5px 0 #0006; transform: rotate(-3deg); font-weight: 800; }
+.desk[data-vault="Work"] .milkdown .milkdown-list-item-block:nth-child(2) { background: #FF6FB5; color: #2A0018; transform: rotate(2deg); }
+.desk[data-vault="Work"] .milkdown .milkdown-list-item-block:nth-child(3) { background: #7CFFB2; color: #002A16; transform: rotate(-1deg); }
+.desk[data-vault="Work"] .milkdown blockquote { background: #FFFFFF; color: #1A0638; border: 0 !important; border-radius: 26px; box-shadow: 6px 6px 0 #00F0FF; padding: 14px 22px !important; font-weight: 800; }
+.desk[data-vault="Work"] .milkdown blockquote::before { display: none; }
+body[data-desk="Work"] #visor { background: #000; border: 2px solid #00F0FF; border-radius: 0; box-shadow: 0 0 18px #00F0FF88; color: #F6D7FF; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; backdrop-filter: none; }
+body[data-desk="Work"] #visor .v { color: #00F0FF; }
+body[data-desk="Work"] #visor .n { color: #FFE66D; }
