@@ -1,20 +1,26 @@
 // PDFs in Naveta: drawn by pdf.js inside the page (not by the browser's PDF
 // viewer), so a sideways swipe still moves the desks. The card's header is the
-// path bar: the page on the left; text, shape, signature, colour, zoom,
+// path bar: the page, shape, signature and colour on the left; zoom,
 // download and print on the right. A pinch zooms. Pages are drawn as they come
 // near the screen; their text can be selected and copied.
 //
-// Text, shapes and a signature first float over the page: they can be moved,
+// Shapes and signatures first float over the page: they can be moved,
 // deleted (Delete) or undone (Cmd+Z). Nothing touches the file until Save,
 // which writes them into the PDF with pdf-lib (fixed, as in Preview) after the
 // server keeps a copy of the original.
 
 const INK = { black: [0.04, 0.04, 0.04], blue: [0.12, 0.3, 0.78], red: [0.78, 0.16, 0.16] }
 const css = c => `rgb(${INK[c].map(v => Math.round(v * 255)).join(',')})`
-const SIGN_KEY = 'naveta-signature'
+const SIGN_KEY = 'naveta-signatures'
 const keepView = new Map() // path -> { zoom, ratio }, to come back to the same place after a save
-const TEXT_SIZE = 12 // points
-const LINE = 1.25
+// Every signature drawn is kept in this browser, newest first.
+const signatures = () => {
+  const old = localStorage.getItem('naveta-signature')
+  if (old) (localStorage.setItem(SIGN_KEY, JSON.stringify([JSON.parse(old)])), localStorage.removeItem('naveta-signature'))
+  return JSON.parse(localStorage.getItem(SIGN_KEY) ?? '[]')
+}
+const keepSignatures = list => localStorage.setItem(SIGN_KEY, JSON.stringify(list))
+const sigPath = sig => sig.strokes.map(st => `M${st.map(p => p.join(' ')).join(' L')}`).join(' ')
 
 // Returns the pdf.js document, to destroy it later.
 export async function showPdf(box, src, desk) {
@@ -51,38 +57,70 @@ export async function showPdf(box, src, desk) {
   download.href = src
   download.download = name
   download.title = 'Download'
-  const tText = button(icon('<path d="M3.5 3.5h9M8 3.5v9.5"/>'), 'Text: click where it goes', () => pick('text'))
-  let shape = 'rect'
-  const tShape = button(SHAPES.rect, 'Shape: drag on the page', () => {
-    if (tool === 'shape') menu.toggleAttribute('hidden')
-    else (pick('shape'), menu.removeAttribute('hidden'))
-    menu.style.left = `${tShape.offsetLeft - 4}px`
-  })
-  const tSign = button(icon('<path d="M2 11.5c2-3 3-6.5 4.5-6.5S6 11 8 11s2.5-3 4-3 1 2.5 2 2.5M2 14h12"/>'), 'Signature: click where it goes', () => pick('sign'))
-  let color = 'black'
-  const tColor = button('<span class="pdf-dot"></span>', 'Colour', () => {
-    color = color === 'black' ? 'blue' : color === 'blue' ? 'red' : 'black'
-    tColor.firstChild.style.background = css(color)
-    if (selected) ((selected.color = color), paint(selected.page))
-  })
-  tColor.firstChild.style.background = css(color)
-  const tSave = button('Save', 'Write the text, shapes and signature into the PDF', () => saveAll())
-  tSave.className = 'pdf-save'
-  tSave.hidden = true
+  // One drop-down under the bar, filled by the button that opens it.
   const menu = el('span', 'pdf-menu')
   menu.hidden = true
-  for (const [k, svg] of Object.entries(SHAPES)) {
-    menu.append(
-      button(svg, k, () => {
-        shape = k
-        tShape.innerHTML = svg
-        menu.hidden = true
-      }),
-    )
+  const openMenu = (anchor, fill) => {
+    if (!menu.hidden && menu.dataset.for === anchor.title) return void (menu.hidden = true)
+    menu.replaceChildren()
+    fill()
+    menu.dataset.for = anchor.title
+    menu.style.left = `${anchor.offsetLeft - 4}px`
+    menu.hidden = false
   }
+  let shape = 'rect'
+  const tShape = button(SHAPES.rect, 'Shape: drag on the page', () => {
+    if (tool !== 'shape') pick('shape')
+    openMenu(tShape, () => {
+      for (const [k, svg] of Object.entries(SHAPES)) {
+        menu.append(button(svg, k, () => ((shape = k), (tShape.innerHTML = svg), (menu.hidden = true))))
+      }
+    })
+  })
+  let sig = null // the signature being placed
+  const tSign = button(icon('<path d="M2 11.5c2-3 3-6.5 4.5-6.5S6 11 8 11s2.5-3 4-3 1 2.5 2 2.5M2 14h12"/>'), 'Signature', () => {
+    const list = signatures()
+    if (!list.length) return void signPad()
+    openMenu(tSign, () => {
+      list.forEach((s, i) => {
+        const b = button(`<svg viewBox="0 0 ${s.w} ${s.h}" width="84" height="30" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width="${Math.max(2.2, s.w / 60)}" stroke-linecap="round" stroke-linejoin="round"><path d="${sigPath(s)}"/></svg>`, 'Place this signature', () => ((sig = s), pick('sign')))
+        b.className = 'pdf-sig'
+        const x = el('span', 'pdf-sig-x', '&times;')
+        x.title = 'Forget this signature (the PDFs keep it)'
+        x.addEventListener('click', ev => {
+          ev.stopPropagation()
+          keepSignatures(signatures().filter((_, j) => j !== i))
+          menu.hidden = true
+        })
+        b.append(x)
+        menu.append(b)
+      })
+      menu.append(button('+ New', 'Draw a new signature', () => ((menu.hidden = true), signPad())))
+    })
+  })
+  let color = 'black'
+  const tColor = button('<span class="pdf-dot"></span>', 'Colour', () =>
+    openMenu(tColor, () => {
+      for (const c of Object.keys(INK)) {
+        const b = button('<span class="pdf-dot"></span>', c, () => {
+          color = c
+          tColor.firstChild.style.background = css(c)
+          menu.hidden = true
+          if (selected) ((selected.color = c), paint(selected.page))
+        })
+        b.firstChild.style.background = css(c)
+        b.classList.toggle('on', c === color)
+        menu.append(b)
+      }
+    }),
+  )
+  tColor.firstChild.style.background = css(color)
+  const tSave = button('Save', 'Write the shapes and signatures into the PDF', () => saveAll())
+  tSave.className = 'pdf-save'
+  tSave.hidden = true
   const sep = () => el('span', 'pdf-sep')
   const edit = el('span', 'pdf-tools pdf-edit')
-  edit.append(tText, tShape, tSign, tColor, tSave)
+  edit.append(tShape, tSign, tColor, tSave)
   tools.append(button('&minus;', 'Zoom out', () => zoomTo(zoom / 1.2)), pct, button('+', 'Zoom in', () => zoomTo(zoom * 1.2)), download,
     button(icon('<path d="M4.5 6V2.5h7V6M4.5 11.5H3V6h10v5.5h-1.5M4.5 9.5h7V14h-7z"/>'), 'Print', () => {
       const f = el('iframe', 'pdf-print')
@@ -186,28 +224,19 @@ export async function showPdf(box, src, desk) {
   }
   where()
 
-  // --- marks: text, shapes, signature -----------------------------------------
+  // --- marks: shapes and signatures ------------------------------------------
   const items = []
   let tool = null
   let selected = null
-  let editing = null
-  const HINTS = {
-    text: 'Click where the text goes · Esc to stop',
-    shape: 'Drag on the page · Esc to stop',
-    sign: 'Click where the signature goes · <a href="#" data-redraw>Draw a new one</a>',
-  }
+  const HINTS = { shape: 'Drag on the page · Esc to stop', sign: 'Click where the signature goes · Esc to stop' }
   const pick = t => {
-    tool = tool === t ? null : t
-    if (tool === 'sign' && !localStorage.getItem(SIGN_KEY)) return void signPad()
-    for (const [k, b] of [['text', tText], ['shape', tShape], ['sign', tSign]]) b.classList.toggle('on', tool === k)
-    if (tool !== 'shape') menu.hidden = true
-    hint.innerHTML = tool ? HINTS[tool] : ''
+    tool = t
+    for (const [k, b] of [['shape', tShape], ['sign', tSign]]) b.classList.toggle('on', tool === k)
+    menu.hidden = true
+    hint.textContent = tool ? HINTS[tool] : ''
     box.classList.toggle('placing', Boolean(tool))
     box.dataset.tool = tool ?? ''
   }
-  hint.addEventListener('click', ev => {
-    if (ev.target.closest('[data-redraw]')) (ev.preventDefault(), signPad())
-  })
   const changed = () => {
     tSave.hidden = items.length === 0
     tSave.textContent = items.length ? `Save (${items.length})` : 'Save'
@@ -241,26 +270,13 @@ export async function showPdf(box, src, desk) {
     changed()
   }
 
-  // Draw one page's marks: shapes and signatures in an SVG measured in points,
-  // text as boxes that can be typed in.
+  // Draw one page's marks in an SVG measured in points.
   function paint(n) {
     const slot = slots[n - 1]
     if (!slot) return
     const svg = slot.marks.firstChild
-    const [w, h] = dims.get(n) ?? [first.width, first.height]
     svg.replaceChildren()
-    slot.marks.querySelectorAll('.pdf-text').forEach(t => t !== editing?.node && t.remove())
     for (const it of items.filter(i => i.page === n)) {
-      if (it.type === 'text') {
-        if (editing?.item === it) continue
-        const t = el('div', 'pdf-text')
-        t.dataset.id = it.id
-        t.textContent = it.text
-        Object.assign(t.style, { left: `${(it.x / w) * 100}%`, top: `${(it.y / h) * 100}%`, color: css(it.color), fontSize: `calc(var(--scale-factor) * ${it.size}px)` })
-        t.addEventListener('dblclick', () => editText(it, t))
-        slot.marks.append(t)
-        continue
-      }
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
       g.dataset.id = it.id
       g.setAttribute('stroke', css(it.color))
@@ -275,7 +291,7 @@ export async function showPdf(box, src, desk) {
   function shapeSvg(it) {
     if (it.type === 'sign') {
       const s = it.w / it.sig.w
-      const d = it.sig.strokes.map(st => `M${st.map(p => p.join(' ')).join(' L')}`).join(' ')
+      const d = sigPath(it.sig)
       return `<path transform="translate(${it.x} ${it.y}) scale(${s})" d="${d}" stroke-width="${2.2}"/><rect class="hit" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" fill="transparent" stroke="none"/>`
     }
     const [x1, y1, x2, y2] = [it.x1, it.y1, it.x2, it.y2]
@@ -290,47 +306,16 @@ export async function showPdf(box, src, desk) {
     return [a + 2.7, a - 2.7].map(b => [x2 + 10 * Math.cos(b), y2 + 10 * Math.sin(b)])
   }
 
-  function editText(it, node) {
-    if (editing) finishText()
-    node ??= pageOf(it).marks.querySelector(`.pdf-text[data-id="${it.id}"]`)
-    editing = { item: it, node }
-    node.contentEditable = 'plaintext-only'
-    node.classList.add('editing')
-    node.focus()
-    const r = document.createRange()
-    r.selectNodeContents(node)
-    r.collapse(false)
-    getSelection().removeAllRanges()
-    getSelection().addRange(r)
-    node.addEventListener('blur', finishText, { once: true })
-  }
-  function finishText() {
-    if (!editing) return
-    const { item, node } = editing
-    editing = null
-    item.text = node.innerText.replace(/\n$/, '')
-    node.remove()
-    if (!item.text.trim()) remove(item)
-    else paint(item.page)
-  }
-
-  // Pointer on the page: place text or a signature, draw a shape, or select
-  // and move what is already there.
+  // Pointer on the page: place a signature, draw a shape, or select and move
+  // what is already there.
   pages.addEventListener('pointerdown', ev => {
     const slot = ev.target.closest('.pdf-page')
-    if (!slot || ev.button !== 0 || ev.target.closest('.pdf-text.editing')) return
+    menu.hidden = true
+    if (!slot || ev.button !== 0) return
     const n = Number(slot.dataset.page)
     const [x, y] = point(slot, ev)
-    if (tool === 'text') {
-      ev.preventDefault()
-      const it = add({ type: 'text', page: n, x, y: y - (TEXT_SIZE * LINE) / 2, text: '', size: TEXT_SIZE, color })
-      pick(null)
-      editText(it)
-      return
-    }
     if (tool === 'sign') {
       ev.preventDefault()
-      const sig = JSON.parse(localStorage.getItem(SIGN_KEY))
       const w = 150
       const h = (w * sig.h) / sig.w
       select(add({ type: 'sign', page: n, x: x - w / 2, y: y - h / 2, w, h, sig, color }))
@@ -353,7 +338,7 @@ export async function showPdf(box, src, desk) {
     if (!it) return
     ev.preventDefault()
     box.focus({ preventScroll: true })
-    const start = it.type === 'text' || it.type === 'sign' ? [it.x, it.y] : [it.x1, it.y1, it.x2, it.y2]
+    const start = it.type === 'sign' ? [it.x, it.y] : [it.x1, it.y1, it.x2, it.y2]
     drag(slot, ev, (dx, dy) => {
       if (start.length === 2) ((it.x = start[0] + dx), (it.y = start[1] + dy))
       else ((it.x1 = start[0] + dx), (it.y1 = start[1] + dy), (it.x2 = start[2] + dx), (it.y2 = start[3] + dy))
@@ -376,12 +361,12 @@ export async function showPdf(box, src, desk) {
   }
 
   // Keys while this PDF is on screen: Esc stops a tool, Delete removes the
-  // selected mark, Cmd+Z takes back the last one. Typing in a text box is left alone.
+  // selected mark, Cmd+Z takes back the last one. Typing in a field is left alone.
   const onKey = ev => {
     if (!box.isConnected) return void document.removeEventListener('keydown', onKey, true)
-    if (!box.closest('.desk')?.classList.contains('current') || editing) return
+    if (!box.closest('.desk')?.classList.contains('current')) return
     if (ev.target.closest?.('input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]')) return
-    if (ev.key === 'Escape' && (tool || selected)) return void (pick(null), select(null))
+    if (ev.key === 'Escape' && (tool || selected || !menu.hidden)) return void (pick(null), select(null))
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && selected) return void (ev.preventDefault(), remove(selected))
     if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !ev.shiftKey && items.length) {
       ev.preventDefault()
@@ -391,7 +376,7 @@ export async function showPdf(box, src, desk) {
   }
   document.addEventListener('keydown', onKey, true)
 
-  // The signature: drawn once with the trackpad or mouse, kept in this browser.
+  // A new signature, drawn with the trackpad or mouse and kept in this browser.
   function signPad() {
     const pad = el('div', 'pdf-pad')
     pad.innerHTML = '<div class="pdf-pad-box"><div class="pdf-pad-title">Draw your signature</div><canvas width="480" height="180"></canvas><div class="pdf-pad-row"><button data-clear>Clear</button><span></span><button data-cancel>Cancel</button><button data-use class="pdf-save">Use</button></div></div>'
@@ -429,36 +414,29 @@ export async function showPdf(box, src, desk) {
       const xs = pts.map(p => p[0])
       const ys = pts.map(p => p[1])
       const [x0, y0] = [Math.min(...xs) - pad4, Math.min(...ys) - pad4]
-      const sig = { w: Math.max(...xs) + pad4 - x0, h: Math.max(...ys) + pad4 - y0, strokes: strokes.map(s => s.map(([x, y]) => [x - x0, y - y0])) }
-      localStorage.setItem(SIGN_KEY, JSON.stringify(sig))
+      sig = { w: Math.max(...xs) + pad4 - x0, h: Math.max(...ys) + pad4 - y0, strokes: strokes.map(s => s.map(([x, y]) => [x - x0, y - y0])) }
+      keepSignatures([sig, ...signatures()])
       pad.remove()
-      tool = null
       pick('sign')
     }
   }
 
   // Save: write every mark into the PDF, fixed, then show the saved file.
   async function saveAll() {
-    if (editing) finishText()
     if (!items.length) return
     tSave.disabled = true
     tSave.textContent = 'Saving…'
     try {
-      const { PDFDocument, StandardFonts, rgb } = await import('@cantoo/pdf-lib')
+      const { PDFDocument, rgb } = await import('@cantoo/pdf-lib')
       const pdf = await PDFDocument.load(await (await fetch(src)).arrayBuffer())
-      const font = await pdf.embedFont(StandardFonts.Helvetica)
-      const safe = s => [...s].map(ch => { try { font.encodeText(ch); return ch } catch { return '?' } }).join('')
       for (const it of items) {
         const page = pdf.getPage(it.page - 1)
         const crop = page.getCropBox()
         const X = x => crop.x + x
         const Y = y => crop.y + crop.height - y
         const ink = rgb(...INK[it.color])
-        if (it.type === 'text') {
-          it.text.split('\n').forEach((line, i) => page.drawText(safe(line), { x: X(it.x), y: Y(it.y + it.size * (0.97 + i * LINE)), size: it.size, font, color: ink }))
-        } else if (it.type === 'sign') {
-          const d = it.sig.strokes.map(st => `M${st.map(p => p.join(' ')).join(' L')}`).join(' ')
-          page.drawSvgPath(d, { x: X(it.x), y: Y(it.y), scale: it.w / it.sig.w, borderColor: ink, borderWidth: 2.2, borderLineCap: 1 })
+        if (it.type === 'sign') {
+          page.drawSvgPath(sigPath(it.sig), { x: X(it.x), y: Y(it.y), scale: it.w / it.sig.w, borderColor: ink, borderWidth: 2.2, borderLineCap: 1 })
         } else if (it.type === 'rect') {
           page.drawRectangle({ x: X(Math.min(it.x1, it.x2)), y: Y(Math.max(it.y1, it.y2)), width: Math.abs(it.x2 - it.x1), height: Math.abs(it.y2 - it.y1), borderColor: ink, borderWidth: 1.5 })
         } else if (it.type === 'oval') {

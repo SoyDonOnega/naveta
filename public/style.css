@@ -264,18 +264,20 @@ body.side-shown .pdf-tools, body.pinned .pdf-tools { opacity: 0; pointer-events:
 .pdf-tools .pdf-save:hover { color: var(--bg); background: var(--ink); opacity: .85; }
 .pdf-menu { position: absolute; top: 52px; z-index: 5; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: var(--side); }
 .pdf-menu[hidden] { display: none; }
-.pdf-menu button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius, 6px); background: none; color: var(--sub); cursor: pointer; }
+.pdf-menu button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 0 6px; height: 28px; border: 0; border-radius: var(--radius, 6px); background: none; color: var(--sub); cursor: pointer; }
 .pdf-menu button:hover { background: rgba(255,255,255,.07); color: var(--ink); }
+.pdf-menu button.on { background: rgba(255,255,255,.12); }
+.pdf-menu { align-items: center; }
+.pdf-menu .pdf-sig { position: relative; height: 40px; color: var(--ink); }
+.pdf-sig-x { position: absolute; top: 0; right: 0; width: 14px; height: 14px; display: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 11px; line-height: 1; }
+.pdf-sig:hover .pdf-sig-x { display: inline-flex; }
 .viewer.pdf { position: relative; }
 /* Marks: what you add floats over the page until Save. */
 .pdf-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .pdf-marks svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.pdf-marks g, .pdf-text { pointer-events: visiblePainted; cursor: move; }
+.pdf-marks g { pointer-events: visiblePainted; cursor: move; }
 .pdf-marks .sel { filter: drop-shadow(0 0 1.5px rgba(80,140,255,.95)); }
 .placing .pdf-marks { pointer-events: auto; cursor: crosshair; }
-.placing[data-tool="text"] .pdf-marks { cursor: text; }
-.pdf-text { position: absolute; white-space: pre; line-height: 1.25; font-family: Helvetica, Arial, sans-serif; min-width: 4px; outline: none; }
-.pdf-text.sel, .pdf-text.editing { box-shadow: 0 0 0 1px rgba(80,140,255,.9); cursor: text; }
 .pdf-pad { user-select: none; position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
 .pdf-pad-box { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: var(--side);
   font: 12px/1.4 Inter, 'Helvetica Neue', Arial, sans-serif; color: var(--sub); }
