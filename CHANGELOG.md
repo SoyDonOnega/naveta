@@ -8,6 +8,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 - Tests: `npm test` runs the real server and editor on a copy of the demo vaults (Playwright, Chromium). They check that typing in any note changes only the typed text, that undo restores the file and that desks, swipe, search and the file API work. They run on GitHub for every push.
 - On a PDF: shapes (rectangle, oval, line, arrow) and signatures, in black, blue or red, picked from a drop-down. Every signature you draw is kept in the browser to pick again, and can be forgotten from the list. Marks float over the page until **Save**, which writes them into the PDF. The original is backed up first and the write is atomic. A signature is a drawing, not a digital certificate signature.
+- Search inside notes: `Cmd+Option+S` finds words in the text of every note of every vault, case and accents ignored, and shows up to three lines per note. Choosing a line opens the note there and marks the words for a moment.
 - This changelog.
 
 ### Changed

@@ -173,6 +173,13 @@ body.pinned #visor, body.side-shown #visor { left: calc(50% + var(--side-w) / 2)
 .switcher .hit { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 7px 10px; border-radius: 6px; color: #EDEDED; border: 0 !important; }
 .switcher .hit.on, .switcher .hit:hover { background: #262626; }
 .switcher .hit .v { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.finder .found { display: flex; justify-content: space-between; gap: 12px; padding: 10px 10px 2px; color: #EDEDED; font-weight: 500; }
+.finder .found:first-child { padding-top: 2px; }
+.finder .found .v { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 400; }
+.finder .hit.line { display: block; padding: 5px 10px 5px 18px; color: #A8A8A8; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.finder mark { background: none; color: #FAFAF8; font-weight: 600; }
+.finder .none { padding: 7px 10px; color: #8A8A8A; }
+::highlight(naveta-found) { background-color: color-mix(in srgb, var(--tone, #FAFAF8) 35%, transparent); }
 
 /* one direction only: the page scrolls down, nothing scrolls sideways.
    Tables fit the page width and wrap their cells; code wraps its lines. */

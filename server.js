@@ -133,6 +133,44 @@ async function tree() {
   return out
 }
 
+// Search inside notes. Each note's text is kept in memory and read again only
+// when its file changed. Case and accents do not matter, and every word asked
+// for must be somewhere in the note. Up to three lines per note come back.
+const texts = new Map() // path -> { mtimeMs, lines, folded }
+const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+async function searchNotes(query) {
+  const words = [...new Set(fold(query).split(/\s+/).filter(Boolean))]
+  if (!words.length) return []
+  const notes = []
+  const collect = list => list.forEach(n => (n.children ? collect(n.children) : n.file || notes.push(n.path)))
+  collect((await cachedTree()).tree)
+  const hits = []
+  for (const path of notes) {
+    const file = join(ROOT, path)
+    const s = await stat(file).catch(() => null)
+    if (!s) continue
+    let t = texts.get(path)
+    if (t?.mtimeMs !== s.mtimeMs) {
+      const raw = await readFile(file, 'utf8').catch(() => '')
+      const lines = raw.split(/\r?\n/)
+      t = { mtimeMs: s.mtimeMs, lines, folded: lines.map(fold) }
+      texts.set(path, t)
+    }
+    const name = fold(basename(path, '.md'))
+    if (!words.every(w => name.includes(w) || t.folded.some(l => l.includes(w)))) continue
+    const lines = t.folded
+      .map((l, i) => ({ i, n: words.filter(w => l.includes(w)).length }))
+      .filter(x => x.n)
+      .sort((a, b) => b.n - a.n || a.i - b.i)
+      .slice(0, 3)
+      .sort((a, b) => a.i - b.i)
+      .map(x => ({ line: x.i + 1, text: t.lines[x.i].slice(0, 400) }))
+    const count = t.folded.reduce((c, l) => c + words.filter(w => l.includes(w)).length, 0)
+    hits.push({ path, lines, score: (words.some(w => name.includes(w)) ? 1000 : 0) + count })
+  }
+  return hits.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, 30).map(({ score, ...h }) => h)
+}
+
 // The folder tree, kept in memory with a short hash of it, and walked again only
 // after the watcher below saw something change (or a page asks for a fresh look).
 let treeCache = null
@@ -378,6 +416,7 @@ createServer(async (req, res) => {
     }
 
     if (url.pathname === '/api/tree') return send(res, 200, (await cachedTree()).tree)
+    if (url.pathname === '/api/search') return send(res, 200, await searchNotes((url.searchParams.get('q') ?? '').slice(0, 200)))
 
     // Live updates: one message each time something in the vaults changed.
     if (url.pathname === '/api/events') {

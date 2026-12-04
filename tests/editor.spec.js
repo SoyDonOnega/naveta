@@ -1,6 +1,6 @@
 // What a person does in the page: open notes, write, undo, switch desks, search.
 import { writeFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { PDFDocument } from '@cantoo/pdf-lib'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -123,4 +123,29 @@ test('a PDF shows its pages, page number, zoom and selectable text, and a swipe 
   await page.mouse.move(640, 500)
   for (let i = 0; i < 4; i++) await page.mouse.wheel(60, 0)
   await expect.poll(() => page.evaluate(() => window.naveta.active.vault)).toBe('Ideas')
+})
+
+test('Cmd+Option+S finds words inside notes, ignoring case and accents, and opens the note at that line', async ({ page }) => {
+  const long = Array.from({ length: 60 }, (_, i) => `Line ${i} of filler text.`).join('\n\n')
+  await writeFile(join(n.vaults, 'Work', 'Tax Note.md'), `# Tax note\n\n${long}\n\nLa tributación de los dividendos.\n`)
+  await open(page, 'Work/Welcome.md')
+  await page.keyboard.press('ControlOrMeta+Alt+s')
+  const finder = page.locator('.finder')
+  await finder.locator('input').fill('TRIBUTACION dividendos')
+  await expect(finder.locator('.found')).toHaveCount(1)
+  await expect(finder.locator('.found .n')).toHaveText('Tax Note')
+  await expect(finder.locator('.hit mark')).toHaveText(['tributación', 'dividendos'])
+  await page.keyboard.press('Enter')
+  await expect.poll(() => page.evaluate(() => window.naveta.active.path)).toBe('Work/Tax Note.md')
+  const line = page.locator('.desk.current .ProseMirror p', { hasText: 'La tributación de los dividendos.' })
+  await expect(line).toBeInViewport()
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('naveta-found')?.size ?? 0)).toBe(2)
+  // A word in another vault, then nothing found.
+  await page.keyboard.press('ControlOrMeta+Alt+s')
+  await finder.locator('input').fill('espresso tuesdays')
+  await expect(finder.locator('.found .n')).toHaveText('Coffee Robot')
+  await finder.locator('input').fill('zzqqxx')
+  await expect(finder.locator('.none')).toHaveText('Not found in any note')
+  await page.keyboard.press('Escape')
+  await expect(finder).toHaveCount(0)
 })

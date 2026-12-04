@@ -1349,12 +1349,156 @@ function openSwitcher() {
   input.focus()
 }
 
+// Search inside notes (Cmd+Option+S): every vault, case and accents ignored.
+// Each note found shows up to three lines with the words marked; choosing one
+// opens the note, scrolls to that line and marks the words for a moment.
+const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+// Where the words are in a text, as [start, end] in the text as written.
+function wordRanges(text, words) {
+  let folded = ''
+  const at = []
+  for (let i = 0; i < text.length; i++) {
+    const f = fold(text[i])
+    for (const ch of f) (folded += ch), at.push(i)
+  }
+  at.push(text.length)
+  const out = []
+  for (const w of words) {
+    for (let k = folded.indexOf(w); k !== -1; k = folded.indexOf(w, k + w.length)) out.push([at[k], at[k + w.length - 1] + 1])
+  }
+  return out.sort((a, b) => a[0] - b[0])
+}
+const searchWords = q => [...new Set(fold(q).split(/\s+/).filter(Boolean))]
+
+function openSearch() {
+  if (document.querySelector('.switcher')) return
+  const o = overlay(`<input type="text" placeholder="Search inside the notes of every vault"><div class="results"></div>
+    <div class="hint">↑↓ to choose · Enter to open · Esc to close</div>`)
+  o.querySelector('.modal').classList.add('switcher', 'finder')
+  const input = o.querySelector('input')
+  const list = o.querySelector('.results')
+  let rows = [] // { path, line, text }
+  let sel = 0
+  let asked = 0
+  const close = () => o.remove()
+  const mark = (el, text, words) => {
+    let from = 0
+    for (const [a, b] of wordRanges(text, words)) {
+      if (a < from) continue
+      el.append(text.slice(from, a), Object.assign(document.createElement('mark'), { textContent: text.slice(a, b) }))
+      from = b
+    }
+    el.append(text.slice(from))
+  }
+  const draw = (hits, words) => {
+    rows = []
+    sel = 0
+    const parts = []
+    for (const h of hits) {
+      const vault = h.path.split('/')[0]
+      const desk = desks.find(x => x.vault === vault)
+      const head = document.createElement('div')
+      head.className = 'found'
+      head.innerHTML = '<span class="n"></span><span class="v"></span>'
+      head.querySelector('.n').textContent = title(h.path)
+      head.querySelector('.v').textContent = desk?.label ?? vault
+      head.querySelector('.v').style.color = desk?.theme.tone ?? ''
+      parts.push(head)
+      for (const l of h.lines.length ? h.lines : [{ line: 0, text: '' }]) {
+        const k = rows.push({ path: h.path, line: l.line, text: l.text }) - 1
+        const row = document.createElement('button')
+        row.className = 'hit line'
+        // Long lines: start a little before the first word.
+        let text = l.text
+          .replace(/^\s*(#{1,6}\s|[-*+]\s(\[.\]\s)?|>\s?|\d+\.\s)/, '')
+          .replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
+          .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+          .replace(/\*\*|__|`/g, '')
+        const first = wordRanges(text, words)[0]?.[0] ?? 0
+        if (first > 60) text = `…${text.slice(first - 40)}`
+        mark(row, text || title(h.path), words)
+        row.onclick = () => pick(k)
+        parts.push(row)
+      }
+    }
+    if (!hits.length && input.value.trim()) parts.push(Object.assign(document.createElement('div'), { className: 'none', textContent: 'Not found in any note' }))
+    list.replaceChildren(...parts)
+    choose(0)
+  }
+  const choose = k => {
+    const all = list.querySelectorAll('.hit')
+    sel = Math.max(0, Math.min(k, all.length - 1))
+    all.forEach((r, i) => r.classList.toggle('on', i === sel))
+    all[sel]?.scrollIntoView({ block: 'nearest' })
+  }
+  const pick = async k => {
+    const r = rows[k]
+    if (!r) return
+    close()
+    await desks[active].go(r.path)
+    showFound(r, searchWords(input.value))
+  }
+  let timer = 0
+  input.oninput = () => {
+    clearTimeout(timer)
+    timer = setTimeout(async () => {
+      const q = input.value.trim()
+      const n = ++asked
+      const hits = q ? await (await fetch(`/api/search?q=${encodeURIComponent(q)}`)).json() : []
+      if (n === asked) draw(hits, searchWords(q))
+    }, 120)
+  }
+  input.onkeydown = ev => {
+    if (ev.key === 'ArrowDown') (choose(sel + 1), ev.preventDefault())
+    if (ev.key === 'ArrowUp') (choose(sel - 1), ev.preventDefault())
+    if (ev.key === 'Enter') pick(sel)
+    if (ev.key === 'Escape') close()
+  }
+  o.onclick = ev => ev.target === o && close()
+  input.focus()
+}
+
+// After a search: bring the found line into view and mark the words in it.
+async function showFound({ path, text }, words) {
+  const desk = desks.find(d => path.startsWith(`${d.vault}/`))
+  let dom = null
+  for (let i = 0; i < 40 && !dom; i++) {
+    if (desk?.path === path && desk.crepe) dom = desk.crepe.editor.ctx.get(editorViewCtx).dom
+    else await new Promise(r => setTimeout(r, 50))
+  }
+  if (!dom) return
+  // The block that best matches the line found (the file has Markdown marks, the page does not).
+  const tokens = fold(text).split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 2)
+  let best = null
+  let top = 0
+  for (const b of dom.querySelectorAll('p, h1, h2, h3, h4, h5, h6, td, th, pre')) {
+    const t = fold(b.textContent)
+    const n = tokens.filter(x => t.includes(x)).length + (words.every(w => t.includes(w)) ? 0.5 : 0)
+    if (n > top) ((top = n), (best = b))
+  }
+  if (!best) return
+  best.scrollIntoView({ block: 'center' })
+  if (!window.Highlight || !CSS.highlights) return
+  const found = []
+  const walker = document.createTreeWalker(best, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    for (const [a, b] of wordRanges(n.data, words)) {
+      const r = new Range()
+      r.setStart(n, a)
+      r.setEnd(n, b)
+      found.push(r)
+    }
+  }
+  CSS.highlights.set('naveta-found', new Highlight(...found))
+  setTimeout(() => CSS.highlights.delete('naveta-found'), 4000)
+}
+
 // Shortcuts. Claude's own menus already use Cmd+K (command palette) and Cmd+\
 // (close pane), so ours live under Cmd+Option, which Claude leaves free:
 // Ctrl+1..9 open the tabs of the desk in view, left to right (Ctrl+9 the last).
 // Ctrl, because the Claude app keeps Cmd+number for itself; Cmd+number still
 // works in a plain browser. Cmd+Option+Left/Right previous/next tab; Cmd+Option+W close
-// the tab; Cmd+Option+K find a note; Cmd+Option+N new note and Cmd+Option+F new
+// the tab; Cmd+Option+K find a note; Cmd+Option+S search inside notes; Cmd+Option+N new note and Cmd+Option+F new
 // folder, in the folder of the note you are on. Desks change with the swipe.
 // Undo and redo: Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y, in the note you are typing
 // in (else the one in view). The Claude app may keep Cmd+Z for itself; where
@@ -1392,6 +1536,9 @@ window.addEventListener('keydown', ev => {
   } else if (ev.altKey && ev.code === 'KeyK') {
     ev.preventDefault()
     openSwitcher()
+  } else if (ev.altKey && ev.code === 'KeyS') {
+    ev.preventDefault()
+    openSearch()
   } else if (ev.altKey && ev.code === 'KeyN') {
     ev.preventDefault()
     desks[active].newItem('note')
