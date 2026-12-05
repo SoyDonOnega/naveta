@@ -16,6 +16,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - Banners (read-only, changed on disk) sit below the path bar and the tabs instead of under them.
 
 ### Fixed
+- A note with no properties no longer has 72 px of empty space above its title.
 
 - Saving a note over 64 KB could replace an accented letter or an emoji with � where the server read the note in two pieces. The server now reads each save as one text.
 - A save that took longer than the pause before the next one sent that next one with the file's old date, and the note then showed a false "not saved" or "changed on disk" banner. Saves now go one at a time.

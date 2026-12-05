@@ -57,6 +57,7 @@ body.pinned .main { margin-left: var(--side-w); }
 .empty { padding: 120px 56px; color: var(--sub); text-align: center; }
 /* A note's properties as fields, above the text and as wide as it. */
 .props { max-width: 960px; margin: 72px auto 0; padding: 0 56px; box-sizing: border-box; display: grid; gap: 2px; font-size: 14px; color: var(--ink); }
+.props[hidden] { display: none; }
 .props-row { display: grid; grid-template-columns: 160px 1fr 20px; align-items: center; gap: 12px; min-height: 30px; border-bottom: 1px solid var(--line); }
 .props-key { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .props input:not([type=checkbox]), .props-raw { font: inherit; color: inherit; background: transparent; border: 0; outline: none; padding: 4px 0; min-width: 0; }
