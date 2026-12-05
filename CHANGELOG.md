@@ -2,7 +2,7 @@
 
 What changed in each version of Naveta, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Naveta uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, any version may change how things work.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-05
 
 ### Added
 
@@ -14,10 +14,11 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 - Only the desk in view opens its note when Naveta loads; every other desk opens its own the first time you go there. With several desks, loading no longer reads and draws every desk's note at once.
 - The save word in the corner sits on its own small card above the text. Typing shows nothing; **saved** shows for 1.5 s, then goes.
 - Banners (read-only, changed on disk) sit below the path bar and the tabs instead of under them.
+- The tour (`motions/naveta/`) shows the product's name with no version number, so it stays right for later versions.
 
 ### Fixed
-- A note with no properties no longer has 72 px of empty space above its title.
 
+- A note with no properties no longer has 72 px of empty space above its title.
 - Saving a note over 64 KB could replace an accented letter or an emoji with � where the server read the note in two pieces. The server now reads each save as one text.
 - A save that took longer than the pause before the next one sent that next one with the file's old date, and the note then showed a false "not saved" or "changed on disk" banner. Saves now go one at a time.
 - A save that got no answer (the server stopped, or the note was too large for it) left the note stuck as saving: it now says the save failed and keeps the edits for the next save. The server takes notes up to 64 MB (was 8 MB).
@@ -75,6 +76,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 - First version to try: your vaults as editable pages next to your coding agent, one desk per vault, notes that save byte for byte, `/naveta <folder>` to open another folder in its own tab and looks changed by asking in plain words.
 
+[0.3.0]: https://github.com/SoyDonOnega/naveta/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SoyDonOnega/naveta/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SoyDonOnega/naveta/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SoyDonOnega/naveta/releases/tag/v0.1.0

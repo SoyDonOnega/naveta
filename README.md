@@ -2,7 +2,7 @@
 
 **Beta.** Your notes, right next to your coding agent (Claude Code, Codex, GitHub Copilot, Cursor and others). With the best look and the look you ask for.
 
-▶ [Watch the 67-second tour](motions/naveta-0.2.0/naveta.mp4)
+▶ [Watch the 67-second tour](motions/naveta/naveta.mp4)
 
 - **Your notes, next to your agent.** You and your agent work on the same `.md` file. It adds a line, you tick a box, it reads what is left: each sees the other's change at once.
 - **With the best look.** The same file opens as a formatted page. You write straight onto it, with no separate edit mode. The file keeps its plain Markdown.
