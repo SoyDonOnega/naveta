@@ -425,3 +425,8 @@ body.has-tabs .desk .banner { margin-top: 104px; }
    with what you type; empty, it is not there at all. */
 .status { z-index: 20; pointer-events: none; padding: 4px 10px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .status:empty { display: none; }
+/* A part of a large note that cannot be saved from here: a quiet line beside it. */
+body .desk .editor > .big-part.locked:not(:only-child) { box-shadow: inset 2px 0 0 var(--line); }
+/* The empty line the editor adds after a part's last list or table would show
+   as a gap between parts; it stays hidden until the caret goes into it. */
+body .desk .editor > .big-part.tail:not(:last-child) > .milkdown .ProseMirror > p:last-child { display: none; }

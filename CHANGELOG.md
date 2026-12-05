@@ -6,17 +6,20 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ### Added
 
-- Large notes: a note over 500 000 characters opens read-only and is drawn in parts as you scroll, with a banner that says so and an **Open in default app** button. A 7 MB note opens in about 0.2 s instead of about 11 s, and the page stays responsive. Links to its headings and search results draw their part first. Naveta never writes such a note. The limit comes from measurements: in the editor, 500 000 characters take about 0.7 s to open and 90 ms per keystroke; 1 MB takes 1.4 s and 180 ms. Not covered: editing a large note, the browser's own find (Cmd+F) in parts not drawn yet, footnotes and reference links defined in another part.
+- Large notes: a note over 500 000 characters opens in parts, each drawn as you scroll near it, and you edit it as any note. A 7 MB note opens in about 0.2 s instead of about 11 s, and a keystroke takes under 50 ms instead of about 1.4 s. The parts read as one page: the caret moves across them with the arrows, Backspace and Delete; Cmd+Z undoes in the order you edited, across parts; properties edit as usual. A save writes only the parts you edited, keeping every other byte of the file. A part the editor cannot line up with the file stays read-only, and a note the parts cannot give back byte for byte opens read-only as a whole. Links to its headings and search results draw their part first. The limit comes from measurements: in one editor, 500 000 characters take about 0.7 s to open and 90 ms per keystroke; 1 MB takes 1.4 s and 180 ms. Not covered: selecting, cutting or deleting across two parts; the browser's own find (Cmd+F) in parts not drawn yet; footnotes and reference links defined in another part; the table of contents following headings.
 - Move by dragging: drag a note or folder in the sidebar onto a folder (or onto a note, for its folder, or onto the empty list, for the top of the vault). A closed folder opens when you hold over it; links follow, as with **Move to…**. A folder dropped into itself, or onto a name already there, moves nothing. Not covered: reordering by hand, moving between vaults, several at once, undo.
 
 ### Changed
 
 - Only the desk in view opens its note when Naveta loads; every other desk opens its own the first time you go there. With several desks, loading no longer reads and draws every desk's note at once.
 - The save word in the corner sits on its own small card above the text. Typing shows nothing; **saved** shows for 1.5 s, then goes.
-- Banners (read-only, changed on disk, large note) sit below the path bar and the tabs instead of under them.
+- Banners (read-only, changed on disk) sit below the path bar and the tabs instead of under them.
 
 ### Fixed
 
+- Saving a note over 64 KB could replace an accented letter or an emoji with � where the server read the note in two pieces. The server now reads each save as one text.
+- A save that took longer than the pause before the next one sent that next one with the file's old date, and the note then showed a false "not saved" or "changed on disk" banner. Saves now go one at a time.
+- A save that got no answer (the server stopped, or the note was too large for it) left the note stuck as saving: it now says the save failed and keeps the edits for the next save. The server takes notes up to 64 MB (was 8 MB).
 - A drag near the window's edge could shift the desks sideways by a few pixels, and the sidebar then no longer opened from the left edge.
 
 ## [0.2.0] - 2026-12-04

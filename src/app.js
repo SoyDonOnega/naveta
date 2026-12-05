@@ -1,10 +1,10 @@
 import { Crepe } from '@milkdown/crepe'
 import { remarkStringifyOptionsCtx, editorViewCtx, parserCtx, commandsCtx } from '@milkdown/kit/core'
 import { clearTextInCurrentBlockCommand } from '@milkdown/kit/preset/commonmark'
-import { undo, redo } from '@milkdown/kit/prose/history'
+import { undo, redo, undoDepth, redoDepth, closeHistory } from '@milkdown/kit/prose/history'
 import { uploadConfig } from '@milkdown/kit/plugin/upload'
 import { $prose } from '@milkdown/kit/utils'
-import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
+import { Plugin, PluginKey, Selection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
@@ -25,8 +25,8 @@ const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 // A note is a .md file; images, PDFs and HTML pages open in a viewer instead.
 const isNote = p => /\.md$/i.test(p)
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
-// Over BIG characters a note opens read-only and drawn in parts of about PART
-// characters. In the editor, 500 000 characters block the page about 0.7 s on
+// Over BIG characters a note opens in parts of about PART characters, each its
+// own editor drawn as it nears the screen. In the editor, 500 000 characters block the page about 0.7 s on
 // open and a keystroke takes about 90 ms; 1 MB takes 1.4 s and 180 ms, past
 // what feels instant (measured on M-series Chromium, 2026-12-05).
 const BIG = 500_000
@@ -1012,32 +1012,98 @@ class Desk {
     if (t === 'saved') this.statusTimer = setTimeout(() => el.textContent === 'saved' && (el.textContent = ''), 1500)
   }
   // A PDF on screen keeps its document open until something else replaces it.
-  // A large note: read-only, each part drawn when it nears the screen, so
-  // opening it does not freeze the page. With no editor, nothing is saved.
-  showBig(md, size) {
-    this.banner(`This note is large (${(size / 1e6).toFixed(1)} MB): shown read-only and drawn in parts, so the page stays fast.`, [
-      ['Open in default app', () => api('/api/reveal', { path: this.path, open: true }).catch(e => toast(e.message))],
-    ])
-    // Parts end on whole blocks (a fence is never cut), before a heading when they can.
+  // A large note: each part is its own editor, drawn when it nears the screen,
+  // so opening and typing stay fast. A save writes only the parts edited since
+  // the last one, each through the same block-keeping merge as a whole note.
+  showBig(md) {
+    // Parts end on whole blocks (a fence is never cut), before a heading when
+    // they can, and keep their exact bytes: the separator before each part too.
+    const { blocks, seps } = split(md)
     const parts = []
-    let cur = []
+    let start = 0
     let len = 0
-    for (const b of split(md).blocks) {
-      if (len >= PART * 2 || (len >= PART && /^#{1,6}\s/.test(b))) (parts.push(cur.join('\n\n')), (cur = []), (len = 0))
-      cur.push(b)
+    const close = end => parts.push({
+      sep: start ? seps[start] : '',
+      orig: blocks.slice(start, end).map((b, k) => (k ? seps[start + k] : '') + b).join(''),
+      count: end - start, dirty: false, ver: 0,
+    })
+    blocks.forEach((b, k) => {
+      if (k > start && (len >= PART * 2 || (len >= PART && /^#{1,6}\s/.test(b)))) ((close(k)), (start = k), (len = 0))
       len += b.length + 2
+    })
+    if (blocks.length) close(blocks.length)
+    // Only a note the parts give back byte for byte can be saved from here.
+    const exact = parts.map(p => p.sep + p.orig).join('') === md && parts.every(p => split(p.orig).blocks.length === p.count)
+    const big = { parts, els: [], ratio: 0.35, undo: [], redo: [], undoing: false, locked: !exact, keys: new AbortController() }
+    if (!exact) this.banner('Read-only: saving from here could change parts of this note you did not edit.')
+    const desk = this
+    // The end of a part for the caret: the editor adds an empty line after a last
+    // list or table; that line is hidden between parts (see style.css) and skipped.
+    const tail = doc => doc.childCount > 1 && doc.lastChild.type.name === 'paragraph' && doc.lastChild.content.size === 0
+    const endOf = doc => (tail(doc) ? Selection.near(doc.resolve(doc.content.size - doc.lastChild.nodeSize), -1) : Selection.atEnd(doc))
+    // Crossing to the next or previous part with the keyboard, before the part's
+    // own keys (a table moves the caret itself) see the key.
+    const cross = (i, view, ev) => {
+      if (ev.shiftKey || ev.altKey || ev.metaKey || ev.ctrlKey || view.composing) return false
+      const { selection: sel, doc } = view.state
+      if (!sel.empty) return false
+      const first = Selection.atStart(doc)
+      const last = endOf(doc)
+      const top = sel.$from.depth === 1
+      // In the last block (a table's last row too), or on the hidden empty line.
+      const lastTop = doc.childCount - (tail(doc) ? 2 : 1)
+      const inTail = tail(doc) && sel.from > doc.content.size - doc.lastChild.nodeSize
+      // No other text below (or above) the caret's own block: not an earlier list item or table row.
+      const tailStart = tail(doc) ? doc.content.size - doc.lastChild.nodeSize : doc.content.size
+      const below = () => { const n = Selection.findFrom(doc.resolve(sel.$head.after()), 1, true); return !n || n.from >= tailStart }
+      const above = () => !Selection.findFrom(doc.resolve(sel.$head.before()), -1, true)
+      let dir = 0
+      if (ev.key === 'ArrowDown' && (inTail || (sel.$head.index(0) === lastTop && view.endOfTextblock('down') && below()))) dir = 1
+      else if (ev.key === 'ArrowUp' && sel.$head.index(0) === 0 && view.endOfTextblock('up') && above()) dir = -1
+      else if (ev.key === 'ArrowRight' && (inTail || sel.to === last.to)) dir = 1
+      else if (ev.key === 'ArrowLeft' && sel.from === first.from) dir = -1
+      else if (ev.key === 'Delete' && top && (inTail || sel.to === last.to)) dir = 1
+      else if (ev.key === 'Backspace' && top && sel.from === first.from) dir = -1
+      if (!dir || !parts[i + dir]) return false
+      big.go(i, dir)
+      return true
     }
-    if (cur.length) parts.push(cur.join('\n\n'))
-    const big = { parts, els: [], crepes: [], drawn: [], ratio: 0.35 }
+    // Per part: a new undo step when the caret comes in, and edits noted the moment they happen.
+    const partKeys = i => $prose(() => new Plugin({
+      props: {
+        handleDOMEvents: {
+          focus: view => (view.dispatch(closeHistory(view.state.tr)), false),
+        },
+      },
+      view: () => ({
+        update(view, prev) {
+          const p = parts[i]
+          const { doc, selection } = view.state
+          big.els[i].classList.toggle('tail', tail(doc) && selection.from < doc.content.size - doc.lastChild.nodeSize)
+          if (!p.ready || doc === prev.doc) return
+          p.dirty = true
+          p.ver++
+          desk.schedule()
+          // A new history step here (or, at the editor's 100-step cap, an edit after another part's).
+          if (!big.undoing && (undoDepth(view.state) > undoDepth(prev) || (undoDepth(prev) >= 100 && big.undo.at(-1) !== i))) ((big.undo.push(i)), (big.redo.length = 0))
+        },
+      }),
+    }))
     big.observer = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && big.mount(big.els.indexOf(e.target))), { rootMargin: '2000px 0px' })
     // Draws part i once; resolves to its element. A part that finishes after
     // another note has opened throws itself away.
     big.mount = i => (big.drawn[i] ??= (async () => {
       const el = big.els[i]
+      const p = parts[i]
       big.observer.unobserve(el)
-      const c = new Crepe({ root: el, defaultValue: toEditor(parts[i]),
-        features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false, [Crepe.Feature.Latex]: false, [Crepe.Feature.BlockEdit]: false } })
-      c.editor.use(obsidian)
+      const c = new Crepe({ root: el, defaultValue: toEditor(p.orig),
+        features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false, [Crepe.Feature.Latex]: false },
+        featureConfigs: { [Crepe.Feature.ImageBlock]: { onUpload: f => keepImage(this, f) } } })
+      c.editor.config(ctx => {
+        ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-', rule: '-' }))
+        ctx.update(uploadConfig.key, prev => ({ ...prev, getInsertPos: (_ev, x, pos) => besideBlock(x.get(editorViewCtx).state.doc, pos) }))
+      })
+      c.editor.use(obsidian).use(partKeys(i))
       try {
         await c.create()
       } catch {
@@ -1047,43 +1113,122 @@ class Desk {
         return null
       }
       if (this.big !== big) return void c.destroy()
-      c.setReadonly(true)
-      big.crepes.push(c)
+      p.crepe = c
+      p.view = c.editor.ctx.get(editorViewCtx)
+      p.base = fromEditor(c.getMarkdown())
+      // A part the editor cannot line up block by block with the file stays
+      // read-only, like a whole note would; the other parts still edit.
+      if (big.locked || !aligned(p.orig, p.base)) {
+        p.locked = true
+        c.setReadonly(true)
+        el.classList.add('locked')
+        el.title = big.locked ? '' : 'Read-only: saving this part from here could change text you did not edit.'
+      }
+      p.view.dispatch(p.view.state.tr) // marks the hidden last line before the height is read
+      p.ready = true
       el.style.minHeight = ''
       const h = el.offsetHeight
       el.style.containIntrinsicSize = `auto ${h}px`
       el.classList.add('drawn')
-      if (i === 0 && parts[0].length) {
+      if (i === 0 && p.orig.length) {
         // The first part gives the height of a character; the waiting parts follow it.
-        big.ratio = h / parts[0].length
-        big.els.forEach((e, k) => !big.drawn[k] && (e.style.minHeight = `${Math.round(parts[k].length * big.ratio)}px`))
+        big.ratio = h / p.orig.length
+        big.els.forEach((e, k) => !big.drawn[k] && (e.style.minHeight = `${Math.round(parts[k].orig.length * big.ratio)}px`))
       }
       return el
     })())
-    // The part whose Markdown passes the test, drawn; null when none does.
+    big.drawn = []
+    // The first part (from the start) whose Markdown passes the test, drawn; null when none does.
     big.find = test => {
-      const i = parts.findIndex(test)
+      const i = parts.findIndex(p => test(p.orig))
       return i === -1 ? null : big.mount(i)
     }
+    // The caret goes on to the next part that can be edited (drawn first).
+    big.go = async (i, dir) => {
+      for (let j = i + dir; j >= 0 && j < parts.length && this.big === big; j += dir) {
+        await big.mount(j)
+        if (this.big !== big) return
+        const p = parts[j]
+        if (!p.view || p.locked) continue
+        const at = dir > 0 ? Selection.atStart(p.view.state.doc) : endOf(p.view.state.doc)
+        p.view.focus()
+        p.view.dispatch(p.view.state.tr.setSelection(at).scrollIntoView())
+        return
+      }
+    }
+    // Undo and redo across parts in the order of the edits: each part keeps its
+    // own history; the list says which part made each step.
+    big.step = redoing => {
+      const from = redoing ? big.redo : big.undo
+      const to = redoing ? big.undo : big.redo
+      while (from.length) {
+        const p = parts[from.pop()]
+        const i = parts.indexOf(p)
+        if (!p.view || (redoing ? redoDepth : undoDepth)(p.view.state) === 0) continue
+        big.undoing = true
+        try {
+          ;(redoing ? redo : undo)(p.view.state, p.view.dispatch)
+        } finally {
+          big.undoing = false
+        }
+        to.push(i)
+        p.view.focus()
+        p.view.dispatch(p.view.state.tr.scrollIntoView())
+        return
+      }
+    }
+    // Before the parts' own keymaps see it: Cmd/Ctrl+Z, Shift+Z and Y go in edit order.
     const host = this.q('.editor')
+    host.addEventListener('keydown', ev => {
+      if (!(ev.metaKey || ev.ctrlKey) || ev.altKey || !(ev.code === 'KeyZ' || ev.code === 'KeyY')) return
+      if (ev.target.closest?.('.cm-editor')) return // a code block keeps its own undo
+      ev.preventDefault()
+      ev.stopPropagation()
+      big.step(ev.code === 'KeyY' || ev.shiftKey)
+    }, { capture: true, signal: big.keys.signal })
+    host.addEventListener('keydown', ev => {
+      const i = big.els.indexOf(ev.target.closest?.('.big-part'))
+      const p = parts[i]
+      if (p?.view && !p.locked && cross(i, p.view, ev)) (ev.preventDefault(), ev.stopPropagation())
+    }, { capture: true, signal: big.keys.signal })
     for (const p of parts) {
       const el = document.createElement('div')
       el.className = 'big-part'
-      el.style.minHeight = `${Math.round(p.length * big.ratio)}px`
+      el.style.minHeight = `${Math.round(p.orig.length * big.ratio)}px`
       host.append(el)
       big.els.push(el)
     }
     this.big = big
+    this.props?.setDisabled(big.locked)
     big.mount(0)
     big.els.forEach(el => big.observer.observe(el))
     this.status('')
+  }
+  // The note's body as it would be saved: each part's text (merged where edited
+  // since the last save), with the separators of the file between them.
+  bigCurrent() {
+    const big = this.big
+    if (big.locked) return null
+    const edited = []
+    let body = ''
+    for (const p of big.parts) {
+      let text = p.orig
+      if (p.dirty && p.view) {
+        const now = fromEditor(p.crepe.getMarkdown())
+        text = aligned(p.orig, p.base) ? merge(p.orig, p.base, now) : now
+        edited.push([p, text, now, p.ver])
+      }
+      if (text !== '') body += (body === '' ? '' : p.sep) + text
+    }
+    return { text: `${this.front}${body}\n`, body, now: null, parts: edited }
   }
   dropBig() {
     const big = this.big
     if (!big) return
     this.big = null
     big.observer.disconnect()
-    big.crepes.forEach(c => c.destroy())
+    big.keys.abort()
+    big.parts.forEach(p => p.crepe?.destroy())
   }
   dropPdf() {
     this.pdf?.then(d => d?.destroy())
@@ -1119,7 +1264,7 @@ class Desk {
     emit('open', { desk: this, path })
     if (this.index === active) syncUrl()
     remember()
-    if (text.length > BIG) return this.showBig(bodyMd, text.length)
+    if (text.length > BIG) return this.showBig(bodyMd)
 
     const crepe = new Crepe({
       root: host,
@@ -1229,11 +1374,12 @@ class Desk {
       ended,
     })
     box.dataset.for = key
-    if (!this.crepe) this.props.setDisabled(true)
+    if (!this.crepe && !(this.big && !this.big.locked)) this.props.setDisabled(true)
   }
 
   current() {
     if (this.csv) return { text: this.csv.text(), body: '', now: '' }
+    if (this.big) return this.bigCurrent()
     if (!this.crepe) return null
     const now = fromEditor(this.crepe.getMarkdown())
     const body = aligned(this.body, this.base) ? merge(this.body, this.base, now) : now
@@ -1384,6 +1530,10 @@ class Desk {
   }
   async save() {
     this.timer = null
+    // One save at a time: a second one waits for the first, so it carries the
+    // file's new date (a large note can take longer than the pause to save).
+    if (this.inflight) await this.inflight.catch(() => {})
+    if (this.timer) return // a newer edit scheduled its own save meanwhile
     const run = this.write()
     this.inflight = run
     try {
@@ -1396,15 +1546,26 @@ class Desk {
     const path = this.path
     const cur = this.current()
     if (cur === null || cur.text === this.saved) return this.status('')
-    const { text, body, now } = cur
+    const { text, body, now, parts } = cur
     this.status('saving')
     this.saving = true
-    const r = await fetch('/api/note', {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ path: this.path, text, mtimeMs: this.mtimeMs }),
-    })
-    const j = await r.json().finally(() => (this.saving = false))
+    let r
+    let j
+    try {
+      r = await fetch('/api/note', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ path: this.path, text, mtimeMs: this.mtimeMs }),
+      })
+      j = await r.json()
+    } catch (err) {
+      // No answer (the server stopped, or refused a body too large): say so, and
+      // the edits stay in the page for the next save.
+      if (this.path === path) ((this.status('not saved')), this.banner(`Save failed: ${err.message}`))
+      return
+    } finally {
+      this.saving = false
+    }
     if (this.path !== path) return // another file is open now: nothing here is about it
     if (r.status === 409) {
       this.status('not saved')
@@ -1420,6 +1581,13 @@ class Desk {
     }
     if (!r.ok) return void this.banner(`Save failed: ${j.error}`)
     Object.assign(this, { saved: text, mtimeMs: j.mtimeMs, body, base: now })
+    // A large note: each part saved is the new start for its next merge; one
+    // edited again while this save was on the way stays to be saved.
+    for (const [p, ptext, pnow, ver] of parts ?? []) {
+      p.orig = ptext
+      p.base = pnow
+      if (p.ver === ver) p.dirty = false
+    }
     this.status('saved')
     emit('save', { desk: this, path: this.path })
   }
@@ -1854,6 +2022,8 @@ window.addEventListener('keydown', ev => {
   if (!ev.altKey && !ev.defaultPrevented && (ev.code === 'KeyZ' || ev.code === 'KeyY')) {
     if (document.activeElement?.closest?.('.props')) return // a field's own undo
     const pane = editorInUse()
+    // A large note in view, focus elsewhere: undo goes through its parts in edit order.
+    if (!pane && desks[active].big) return void (ev.preventDefault(), desks[active].big.step(ev.code === 'KeyY' || ev.shiftKey))
     if (!pane) return
     ev.preventDefault()
     const view = pane.crepe.editor.ctx.get(editorViewCtx)

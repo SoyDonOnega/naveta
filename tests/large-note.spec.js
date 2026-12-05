@@ -1,5 +1,6 @@
-// A note over 500 000 characters opens read-only and drawn in parts, so the page
-// stays fast; Naveta never writes it. Smaller notes open in the editor as always.
+// A note over 500 000 characters opens in parts, each its own editor drawn as it
+// nears the screen, so the page stays fast. It edits and saves like any note:
+// what you did not touch keeps its bytes. Smaller notes open in one editor.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -38,7 +39,20 @@ const big = (top = 'Big note') => {
   return parts.join('\n')
 }
 
-test('a large note opens read-only, in parts, and its file is never written', async ({ page }) => {
+const part = (page, i) => page.locator('.desk.current .main .big-part').nth(i)
+const heading = (page, id) => page.locator('.desk.current .main h3', { hasText: new RegExp(`^${id}$`) })
+const saved = async page => {
+  await page.waitForFunction(() => { const d = window.naveta.active; return d.timer === null && !d.saving })
+}
+// Caret at the start of a heading (drawn first), then type.
+const typeAt = async (page, id, text) => {
+  await page.evaluate(id => window.naveta.active.big.find(md => md.includes(`### ${id}\n`)), id)
+  await heading(page, id).scrollIntoViewIfNeeded()
+  await heading(page, id).click({ position: { x: 1, y: 4 } }) // its first letter's left edge
+  await page.keyboard.type(text)
+}
+
+test('a large note opens in parts and edits: only what you typed changes in the file', async ({ page }) => {
   test.setTimeout(120_000)
   const file = join(n.vaults, 'Work', 'Big.md')
   const text = big()
@@ -46,21 +60,22 @@ test('a large note opens read-only, in parts, and its file is never written', as
   await writeFile(file, text)
   await open(page, 'Work/Big.md')
   const desk = page.locator('.desk.current .main')
-  await expect(desk.locator('.banner')).toContainText('large')
   await expect(desk.locator('.ProseMirror').first()).toContainText('Big note')
-  expect(await desk.locator('.ProseMirror[contenteditable="true"]').count()).toBe(0)
+  await expect(desk.locator('.banner')).toBeHidden()
+  await expect(part(page, 0).locator('.ProseMirror[contenteditable="true"]')).toHaveCount(1)
   // Drawn in parts: far fewer elements than the whole note (about 80 000 drawn at once).
   expect(await page.evaluate(() => document.querySelectorAll('.desk.current .main *').length)).toBeLessThan(20_000)
 
-  // The link on top jumps to a heading near the end, drawing its part first.
-  await desk.locator('a', { hasText: 'Section 0999' }).first().click()
-  await expect(desk.locator('h3', { hasText: 'Section 0999' })).toBeInViewport()
+  // An edit near the top and one near the end, in parts far apart.
+  await typeAt(page, 'Section 0001', 'AA')
+  await typeAt(page, 'Section 0990', 'BB')
+  await saved(page)
+  await expect.poll(() => readFile(file, 'utf8')).toBe(text.replace('### Section 0001\n', '### AASection 0001\n').replace('### Section 0990\n', '### BBSection 0990\n'))
 
-  // Scrolling to the bottom draws the last part.
-  await expect.poll(async () => {
-    await desk.evaluate(m => (m.scrollTop = m.scrollHeight))
-    return desk.locator('h3', { hasText: 'Section 1000' }).count()
-  }, { timeout: 20_000 }).toBe(1)
+  // The link on top jumps to a heading near the end, drawing its part first.
+  await desk.evaluate(m => (m.scrollTop = 0))
+  await desk.locator('a', { hasText: 'Section 0999' }).first().click()
+  await expect(heading(page, 'Section 0999')).toBeInViewport()
 
   // Search inside notes opens the note at the line, in a part not drawn yet.
   await open(page, 'Work/Welcome.md')
@@ -71,12 +86,124 @@ test('a large note opens read-only, in parts, and its file is never written', as
   await page.keyboard.press('Enter')
   await expect(desk.locator('p', { hasText: 'zebracadabra' })).toBeInViewport()
 
-  await page.waitForTimeout(1500) // longer than the save delay
-  expect(await readFile(file, 'utf8')).toBe(text)
-
-  // A change on disk shows: the view is drawn again from the new file.
+  // A change on disk, nothing unsaved: the view is drawn again from the new file.
   await writeFile(file, big('Rewritten elsewhere'))
   await expect(desk.locator('.ProseMirror').first()).toContainText('Rewritten elsewhere', { timeout: 10_000 })
+})
+
+test('the keyboard crosses from one part to the next and back, deleting nothing', async ({ page }) => {
+  const file = join(n.vaults, 'Work', 'Big.md')
+  const text = big()
+  await writeFile(file, text)
+  await open(page, 'Work/Big.md')
+  const at = () => page.evaluate(() => [...document.querySelectorAll('.desk.current .big-part')].indexOf(document.activeElement?.closest('.big-part')))
+  // The last heading of the first part, then down to its end.
+  const last = await page.evaluate(() => window.naveta.active.big.parts[0].orig.match(/### (Section \d+)\n/g).at(-1).slice(4, -1))
+  const next = await page.evaluate(() => window.naveta.active.big.parts[1].orig.match(/### (Section \d+)/)[1])
+  await heading(page, last).click()
+  for (let i = 0; i < 60 && (await at()) === 0; i++) await page.keyboard.press('ArrowDown')
+  expect(await at()).toBe(1)
+  await page.keyboard.type('N')
+  await expect(heading(page, `N${next}`)).toBeVisible()
+  await page.keyboard.press('Backspace') // the N
+  await page.keyboard.press('Backspace') // at the start: back to the first part, nothing joined
+  await expect.poll(at).toBe(0)
+  await page.keyboard.press('ArrowRight') // at its very end: on to the next part
+  await expect.poll(at).toBe(1)
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(at).toBe(0)
+  await page.keyboard.type('Q')
+  await saved(page)
+  // The first part ends with a table: Q goes in its last cell, and that table
+  // alone is written again (its columns padded), as in any note.
+  const id = text.match(new RegExp(`\\| (\\d+) \\| x \\|\\n\\n### ${next}\\n`))[1]
+  const pad = id.length
+  expect(await readFile(file, 'utf8')).toBe(text.replace(`| a | b |\n| --- | --- |\n| ${id} | x |\n`, `| a${' '.repeat(pad - 1)} | b  |\n| ${'-'.repeat(pad)} | -- |\n| ${id} | xQ |\n`))
+})
+
+test('undo and redo go through the parts in the order of the edits', async ({ page }) => {
+  const file = join(n.vaults, 'Work', 'Big.md')
+  const text = big()
+  await writeFile(file, text)
+  await open(page, 'Work/Big.md')
+  const far = await page.evaluate(() => window.naveta.active.big.parts[2].orig.match(/### (Section \d+)/)[1])
+  const with_ = (...edits) => edits.reduce((t, [id, s]) => t.replace(`### ${id}\n`, `### ${s}${id}\n`), text)
+  await typeAt(page, 'Section 0001', 'A')
+  await typeAt(page, far, 'B')
+  await typeAt(page, 'Section 0002', 'C')
+  await saved(page)
+  await expect.poll(() => readFile(file, 'utf8')).toBe(with_(['Section 0001', 'A'], [far, 'B'], ['Section 0002', 'C']))
+  const step = async (key, want) => {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(100)
+    await saved(page)
+    await expect.poll(() => readFile(file, 'utf8')).toBe(want)
+  }
+  await step('ControlOrMeta+z', with_(['Section 0001', 'A'], [far, 'B']))
+  await step('ControlOrMeta+z', with_(['Section 0001', 'A']))
+  await step('ControlOrMeta+z', text)
+  await step('ControlOrMeta+Shift+z', with_(['Section 0001', 'A']))
+  await step('ControlOrMeta+Shift+z', with_(['Section 0001', 'A'], [far, 'B']))
+})
+
+test('a large note: properties edit, and a note over 8 MB saves', async ({ page }) => {
+  test.setTimeout(120_000)
+  const file = join(n.vaults, 'Work', 'Huge.md')
+  const body = Array.from({ length: 7 }, (_, k) => big(`Copy ${k}`)).join('\n')
+  const text = `---\nstatus: draft\n---\n${body}`
+  expect(text.length).toBeGreaterThan(8_000_000)
+  await writeFile(file, text)
+  await open(page, 'Work/Huge.md')
+  await typeAt(page, 'Section 0001', 'H')
+  await saved(page)
+  await expect.poll(() => readFile(file, 'utf8')).toBe(text.replace('### Section 0001\n', '### HSection 0001\n'))
+  const field = page.locator('.desk.current .props input:not([disabled])').first()
+  await expect(field).toBeVisible()
+  await field.fill('final')
+  await field.press('Enter')
+  await page.waitForTimeout(100)
+  await saved(page)
+  await expect.poll(() => readFile(file, 'utf8')).toBe(text.replace('status: draft', 'status: final').replace('### Section 0001\n', '### HSection 0001\n'))
+})
+
+test('a large note with accents and emoji saves with every other character intact', async ({ page }) => {
+  const file = join(n.vaults, 'Work', 'Big.md')
+  const text = big().replace(/Lorem ipsum/g, 'Lóreñ ípsüm ç€ 🙂')
+  await writeFile(file, text)
+  await open(page, 'Work/Big.md')
+  await typeAt(page, 'Section 0001', 'Ñ')
+  await saved(page)
+  await expect.poll(() => readFile(file, 'utf8')).toBe(text.replace('### Section 0001\n', '### ÑSection 0001\n'))
+})
+
+test('ArrowDown in a list that ends a part goes item by item, then on to the next part', async ({ page }) => {
+  const file = join(n.vaults, 'Work', 'List.md')
+  const filler = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(20)
+  const parts = ['# List\n']
+  for (let i = 0; i < 1200; i++) parts.push(`### Part ${String(i).padStart(4, '0')}\n\n${filler}\n\n- one ${i}\n- two ${i}\n- three ${i}\n`)
+  await writeFile(file, parts.join('\n'))
+  await open(page, 'Work/List.md')
+  const at = () => page.evaluate(() => [...document.querySelectorAll('.desk.current .big-part')].indexOf(document.activeElement?.closest('.big-part')))
+  const k = await page.evaluate(() => window.naveta.active.big.parts[0].orig.match(/- one (\d+)\n/g).at(-1).match(/\d+/)[0])
+  await page.locator('.desk.current .main .ProseMirror li p', { hasText: new RegExp(`^one ${k}$`) }).click()
+  const line = () => page.evaluate(() => window.naveta.active.big.parts[0].view.state.selection.$head.parent.textContent)
+  const seen = []
+  for (let i = 0; i < 4 && (await line()) !== `three ${k}`; i++) (await page.keyboard.press('ArrowDown'), seen.push(await line()))
+  expect(seen.at(-1)).toBe(`three ${k}`) // item by item, still in the first part
+  expect(await at()).toBe(0)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(at).toBe(1)
+})
+
+test('a large note the parts cannot give back byte for byte stays read-only', async ({ page }) => {
+  const file = join(n.vaults, 'Work', 'Big.md')
+  const text = big().replace(/\n/g, '\r\n')
+  await writeFile(file, text)
+  await open(page, 'Work/Big.md')
+  await expect(page.locator('.desk.current .main .banner')).toContainText('Read-only')
+  await expect(part(page, 0).locator('.ProseMirror')).toHaveAttribute('contenteditable', 'false')
+  await page.waitForTimeout(1500)
+  expect(await readFile(file, 'utf8')).toBe(text)
 })
 
 test('a note under the limit still opens in the editor', async ({ page }) => {
@@ -113,7 +240,6 @@ test('a large note on the right side leaves nothing behind when the right side c
   await open(page, 'Work/Welcome.md')
   await page.evaluate(() => window.naveta.active.openRight('Work/Big.md'))
   await expect(page.locator('.desk.current .right .big-part').first()).toBeAttached()
-  await expect(page.locator('.desk.current .right .banner')).toContainText('large')
   await page.evaluate(() => window.naveta.active.closeRight())
   expect(await page.locator('.big-part').count()).toBe(0)
   expect(await page.evaluate(() => window.naveta.active.right)).toBeNull()

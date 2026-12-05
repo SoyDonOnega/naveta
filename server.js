@@ -426,9 +426,13 @@ const send = (res, code, body, type = 'application/json') => {
 const body = req =>
   new Promise((ok, fail) => {
     let s = ''
+    // Decoded as one stream: a character split across two chunks stays whole.
+    req.setEncoding('utf8')
     req.on('data', c => {
       s += c
-      if (s.length > 8e6) req.destroy()
+      // Large notes are saved whole (a 7 MB note is about 8 MB as JSON); past
+      // this, refuse rather than hang: the page sees the failed save.
+      if (s.length > 64e6) (fail(new Error('the request is too large')), req.destroy())
     })
     req.on('end', () => ok(s))
     req.on('error', fail)
