@@ -403,3 +403,25 @@ body:has(.desk.current .viewer.frame) #visor { background: transparent; border-c
 .csv-bar { display: flex; gap: 16px; margin-top: 12px; }
 .csv-bar button { font: inherit; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #666666; background: none; border: 0; padding: 4px 0; cursor: pointer; }
 .csv-bar button:hover { color: var(--ink); }
+
+/* A large note, drawn in parts: the parts join as one page. Only the first keeps
+   the room above the text and only the last the room below it. */
+body .desk .editor > .big-part:not(:first-child) > .milkdown .ProseMirror { padding-top: 0 !important; }
+body .desk .editor > .big-part:not(:last-child) > .milkdown .ProseMirror { padding-bottom: 0 !important; }
+.big-part.drawn { content-visibility: auto; }
+
+/* A banner sits below the visor (and the tabs), like the properties, and the
+   text then starts right under it. */
+body .desk .banner { margin-top: 72px; }
+body.has-tabs .desk .banner { margin-top: 104px; }
+.banner:not([hidden]) + .props { margin-top: 16px; }
+.banner:not([hidden]) ~ .editor .milkdown .ProseMirror { padding-top: 24px !important; }
+
+/* Where a note or folder dragged in the sidebar would land. */
+.tree summary.drop-into { background: color-mix(in srgb, var(--tone) 18%, transparent); box-shadow: inset 0 0 0 1px var(--tone); }
+.tree.drop-into { box-shadow: inset 0 0 0 1px var(--tone); border-radius: var(--radius); }
+
+/* The save word sits on its own little card above the text, so it never mixes
+   with what you type; empty, it is not there at all. */
+.status { z-index: 20; pointer-events: none; padding: 4px 10px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.status:empty { display: none; }

@@ -25,6 +25,12 @@ const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 // A note is a .md file; images, PDFs and HTML pages open in a viewer instead.
 const isNote = p => /\.md$/i.test(p)
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
+// Over BIG characters a note opens read-only and drawn in parts of about PART
+// characters. In the editor, 500 000 characters block the page about 0.7 s on
+// open and a keystroke takes about 90 ms; 1 MB takes 1.4 s and 180 ms, past
+// what feels instant (measured on M-series Chromium, 2026-12-05).
+const BIG = 500_000
+const PART = 50_000
 // The name shown for a path: a note without .md, a file with its extension.
 const title = p => p.split('/').pop().replace(/\.md$/i, '')
 
@@ -335,8 +341,8 @@ const remember = () =>
     'desks',
     JSON.stringify({
       active,
-      paths: Object.fromEntries(desks.map(d => [d.vault, d.path])),
-      tabs: Object.fromEntries(desks.map(d => [d.vault, { list: d.tabs, cur: d.cur, right: d.right?.path ?? null }])),
+      paths: Object.fromEntries(desks.map(d => [d.vault, d.path ?? d.pending?.path ?? d.wakingPath])),
+      tabs: Object.fromEntries(desks.map(d => [d.vault, { list: d.tabs, cur: d.cur, right: d.right?.path ?? d.pending?.right ?? null }])),
     }),
   )
 
@@ -429,6 +435,54 @@ class Desk {
     this.q('.new-note').onclick = () => this.newItem('note')
     this.q('.new-folder').onclick = () => this.newItem('folder')
     this.q('.side').addEventListener('contextmenu', ev => this.contextMenu(ev))
+    // Drag a note or folder onto a folder, onto a note (its folder) or onto the
+    // empty list (the top of the vault) to move it there. Only Naveta's own drag
+    // counts, so files and images dropped into notes are left to the editor.
+    const tree = this.q('.tree')
+    let hover = null
+    let opener = null
+    const target = ev => {
+      const s = ev.target.closest('summary')
+      if (s) return { el: s, folder: s.parentElement.dataset.path }
+      const p = ev.target.closest('a[data-path]')?.dataset.path
+      if (p) return { el: ev.target.closest('details')?.querySelector(':scope > summary') ?? tree, folder: p.slice(0, p.lastIndexOf('/')) }
+      return { el: tree, folder: this.vault }
+    }
+    const unmark = () => (hover?.classList.remove('drop-into'), (hover = null), clearTimeout(opener))
+    const ours = ev => ev.dataTransfer.types.includes(DRAG) && drag.path?.startsWith(`${this.vault}/`)
+    tree.addEventListener('dragstart', ev => {
+      const s = ev.target.closest?.('summary')
+      const path = s ? s.parentElement.dataset.path : ev.target.closest?.('a[data-path]')?.dataset.path
+      if (!path) return
+      drag.path = path
+      ev.dataTransfer.clearData() // a link's own address would otherwise drop into a note as text
+      ev.dataTransfer.setData(DRAG, path)
+      ev.dataTransfer.effectAllowed = 'move'
+    })
+    tree.addEventListener('dragover', ev => {
+      if (!ours(ev)) return
+      ev.preventDefault()
+      ev.dataTransfer.dropEffect = 'move'
+      const t = target(ev)
+      if (t.el === hover) return
+      unmark()
+      hover = t.el
+      hover.classList.add('drop-into')
+      const d = hover.parentElement
+      if (hover.tagName === 'SUMMARY' && !d.open) opener = setTimeout(() => (d.fill(), (d.open = true)), 600)
+    })
+    tree.addEventListener('dragleave', ev => tree.contains(ev.relatedTarget) || unmark())
+    tree.addEventListener('dragend', () => (unmark(), (drag.at = -Infinity)))
+    tree.addEventListener('drop', ev => {
+      if (!ours(ev)) return
+      ev.preventDefault()
+      const { folder } = target(ev)
+      const from = drag.path
+      unmark()
+      drag.path = null
+      drag.at = -Infinity // the drag is over: the sidebar may close again
+      this.moveItem(from, folder)
+    })
     this.q('.search').addEventListener('input', () => this.search())
     this.q('.editor').addEventListener('click', ev => this.click(ev))
     // Sidebar: opens when the pointer reaches the left edge, closes when it leaves.
@@ -550,13 +604,16 @@ class Desk {
     if (this.right?.path && moved(this.right.path) !== this.right.path) await this.right.go(moved(this.right.path))
     renderTabs()
   }
-  async moveItem(path) {
-    const folder = await pickFolder(this, path)
+  // To a folder picked in a list ("Move to…"), or to the one it was dragged onto.
+  async moveItem(path, folder) {
+    folder ??= await pickFolder(this, path)
     if (folder === null) return
+    if (folder === path || folder.startsWith(`${path}/`)) return void toast('A folder cannot go inside itself')
     const to = `${folder}/${path.split('/').pop()}`
     if (to === path) return
     try {
       await this.flush()
+      await this.right?.flush()
       const { relinked } = await api('/api/rename', { from: path, to })
       await this.followMove(path, to)
       if (relinked) toast(`Links updated in ${relinked} note${relinked === 1 ? '' : 's'}`)
@@ -599,6 +656,7 @@ class Desk {
     toast(ok ? 'Copied' : 'Could not copy')
   }
   async close() {
+    this.dropBig()
     if (this.crepe) await this.crepe.destroy()
     this.crepe = null
     this.csv = null
@@ -725,6 +783,7 @@ class Desk {
     const d = document.createElement('details')
     const s = document.createElement('summary')
     s.textContent = n.name
+    s.draggable = true
     const box = document.createElement('div')
     d.append(s, box)
     d.fill = () => {
@@ -775,6 +834,19 @@ class Desk {
     }
   }
 
+  // A desk not yet seen opens the note it had (and its right side) when it first
+  // comes into view; until then nothing is read for it. Returns the opening, so
+  // a link that sends you here waits for it instead of racing it.
+  wake() {
+    const p = this.pending
+    if (!p) return this.waking
+    this.pending = null
+    this.wakingPath = p.path // remembered while it opens
+    this.waking = (p.path ? this.open(p.path).catch(() => {}) : Promise.resolve())
+      .then(() => p.right && !this.right && this.openRight(p.right).catch(() => {}))
+    return this.waking
+  }
+
   // --- navigation
   async go(path) {
     const owner = desks.find(d => path.startsWith(`${d.vault}/`))
@@ -782,6 +854,7 @@ class Desk {
       show(owner.index, owner.index > this.index ? 1 : -1)
       return owner.go(path)
     }
+    await this.wake()
     if (path === this.path) return
     const open = this.tabs.indexOf(path)
     if (open !== -1) return this.switchTab(open) // already in a tab: go there
@@ -829,6 +902,7 @@ class Desk {
   async closeRight() {
     if (!this.right) return
     await this.right.flush()
+    this.right.dropBig()
     if (this.right.crepe) await this.right.crepe.destroy()
     this.right = null
     this.q('.right').hidden = true
@@ -848,6 +922,7 @@ class Desk {
       show(owner.index, owner.index > this.index ? 1 : -1)
       return owner.openInNewTab(path)
     }
+    await this.wake()
     const open = this.tabs.indexOf(path)
     if (open !== -1) return this.switchTab(open)
     await this.flush()
@@ -898,9 +973,13 @@ class Desk {
       const [name, head] = inner.split('#')
       if (m[1] === 'wiki' && head !== undefined && (name.trim() === '' || resolve(name, this.path) === this.path)) {
         const want = headingTarget(head)
-        const h = [...this.q('.editor .ProseMirror').querySelectorAll('h1, h2, h3, h4, h5, h6')].find(e => headingTarget(e.textContent) === want)
-        if (h) h.scrollIntoView({ block: 'start', behavior: 'instant' })
-        else this.status('heading not found')
+        const find = root => [...(root?.querySelectorAll('.ProseMirror :is(h1, h2, h3, h4, h5, h6)') ?? [])].find(e => headingTarget(e.textContent) === want)
+        const jump = h => (h ? h.scrollIntoView({ block: 'start', behavior: 'instant' }) : this.status('heading not found'))
+        if (!this.big) return jump(find(this.q('.editor')))
+        // In a large note: the first part with that heading, drawn first (it may not be yet).
+        const big = this.big
+        const isHeading = l => /^#{1,6}\s/.test(l) && headingTarget(l.replace(/^#+\s*/, '').trim()) === want
+        Promise.resolve(big.find(md => md.split('\n').some(isHeading))).then(el => this.big === big && jump(find(el)))
         return
       }
       const path = resolve(decodeURIComponent(m[2]), this.path)
@@ -925,10 +1004,87 @@ class Desk {
       b.append(btn)
     }
   }
+  // A short word in the corner. "saved" stays a moment, then goes.
   status(t) {
-    this.q('.status').textContent = t
+    const el = this.q('.status')
+    el.textContent = t
+    clearTimeout(this.statusTimer)
+    if (t === 'saved') this.statusTimer = setTimeout(() => el.textContent === 'saved' && (el.textContent = ''), 1500)
   }
   // A PDF on screen keeps its document open until something else replaces it.
+  // A large note: read-only, each part drawn when it nears the screen, so
+  // opening it does not freeze the page. With no editor, nothing is saved.
+  showBig(md, size) {
+    this.banner(`This note is large (${(size / 1e6).toFixed(1)} MB): shown read-only and drawn in parts, so the page stays fast.`, [
+      ['Open in default app', () => api('/api/reveal', { path: this.path, open: true }).catch(e => toast(e.message))],
+    ])
+    // Parts end on whole blocks (a fence is never cut), before a heading when they can.
+    const parts = []
+    let cur = []
+    let len = 0
+    for (const b of split(md).blocks) {
+      if (len >= PART * 2 || (len >= PART && /^#{1,6}\s/.test(b))) (parts.push(cur.join('\n\n')), (cur = []), (len = 0))
+      cur.push(b)
+      len += b.length + 2
+    }
+    if (cur.length) parts.push(cur.join('\n\n'))
+    const big = { parts, els: [], crepes: [], drawn: [], ratio: 0.35 }
+    big.observer = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && big.mount(big.els.indexOf(e.target))), { rootMargin: '2000px 0px' })
+    // Draws part i once; resolves to its element. A part that finishes after
+    // another note has opened throws itself away.
+    big.mount = i => (big.drawn[i] ??= (async () => {
+      const el = big.els[i]
+      big.observer.unobserve(el)
+      const c = new Crepe({ root: el, defaultValue: toEditor(parts[i]),
+        features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false, [Crepe.Feature.Latex]: false, [Crepe.Feature.BlockEdit]: false } })
+      c.editor.use(obsidian)
+      try {
+        await c.create()
+      } catch {
+        // Not drawn: a link or a search to it tries again (not the scroll, which
+        // would retry without end if it keeps failing).
+        big.drawn[i] = null
+        return null
+      }
+      if (this.big !== big) return void c.destroy()
+      c.setReadonly(true)
+      big.crepes.push(c)
+      el.style.minHeight = ''
+      const h = el.offsetHeight
+      el.style.containIntrinsicSize = `auto ${h}px`
+      el.classList.add('drawn')
+      if (i === 0 && parts[0].length) {
+        // The first part gives the height of a character; the waiting parts follow it.
+        big.ratio = h / parts[0].length
+        big.els.forEach((e, k) => !big.drawn[k] && (e.style.minHeight = `${Math.round(parts[k].length * big.ratio)}px`))
+      }
+      return el
+    })())
+    // The part whose Markdown passes the test, drawn; null when none does.
+    big.find = test => {
+      const i = parts.findIndex(test)
+      return i === -1 ? null : big.mount(i)
+    }
+    const host = this.q('.editor')
+    for (const p of parts) {
+      const el = document.createElement('div')
+      el.className = 'big-part'
+      el.style.minHeight = `${Math.round(p.length * big.ratio)}px`
+      host.append(el)
+      big.els.push(el)
+    }
+    this.big = big
+    big.mount(0)
+    big.els.forEach(el => big.observer.observe(el))
+    this.status('')
+  }
+  dropBig() {
+    const big = this.big
+    if (!big) return
+    this.big = null
+    big.observer.disconnect()
+    big.crepes.forEach(c => c.destroy())
+  }
   dropPdf() {
     this.pdf?.then(d => d?.destroy())
     this.pdf = null
@@ -944,6 +1100,7 @@ class Desk {
     if (this.crepe) await this.crepe.destroy()
     this.crepe = null
     this.dropPdf()
+    this.dropBig()
     const host = this.q('.editor')
     host.replaceChildren()
     this.q('.empty').hidden = true
@@ -962,6 +1119,7 @@ class Desk {
     emit('open', { desk: this, path })
     if (this.index === active) syncUrl()
     remember()
+    if (text.length > BIG) return this.showBig(bodyMd, text.length)
 
     const crepe = new Crepe({
       root: host,
@@ -1007,6 +1165,7 @@ class Desk {
     if (this.crepe) await this.crepe.destroy()
     this.crepe = null
     this.dropPdf()
+    this.dropBig()
     const host = this.q('.editor')
     this.q('.empty').hidden = true
     this.banner(null)
@@ -1099,7 +1258,7 @@ class Desk {
     // Measure without the previous rules: a cell tightened by the last fit
     // would otherwise report the tight padding, and the new widths come out short.
     this.tableStyle.textContent = ''
-    if (!root) return
+    if (!root || this.big) return // the rules below assume one editor
     const side = this.index === -1 ? '.right' : '.main'
     const scope = `.desk[data-vault="${CSS.escape(this.vault)}"] > ${side} .ProseMirror`
     const ctx = (Desk.measure ??= document.createElement('canvas').getContext('2d'))
@@ -1210,7 +1369,7 @@ class Desk {
   }
   schedule() {
     clearTimeout(this.timer)
-    this.status('editing')
+    this.status('') // typing shows nothing: the save follows on its own
     this.timer = setTimeout(() => this.save(), 900)
   }
   // Before leaving a file: its pending save is sent, and one already on the
@@ -1293,6 +1452,7 @@ function show(i, dir = 0, animate = true) {
   const next = ((i % n) + n) % n
   const prev = active
   active = next
+  desks[next].wake()
   if (dir === 0) dir = next === prev ? 0 : ((next - prev + n) % n) <= n / 2 ? 1 : -1
   document.body.classList.remove('side-shown')
   desks.forEach((d, k) => {
@@ -1466,12 +1626,14 @@ window.addEventListener('keydown', ev => {
   if ((ev.metaKey || ev.ctrlKey) && ['+', '=', '-', '_', '0'].includes(ev.key)) ev.preventDefault()
 })
 for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, ev => ev.preventDefault())
-// Nothing but show() may move the desks: undo any sideways scroll (focus, find).
+// Nothing but show() may move the desks: undo any sideways scroll (focus, find,
+// a drag that nears the window's edge and scrolls the desks' own frame).
 document.addEventListener(
   'scroll',
   ev => {
     if (document.scrollingElement.scrollLeft !== 0) document.scrollingElement.scrollLeft = 0
     if (document.body.scrollLeft !== 0) document.body.scrollLeft = 0
+    if (ev.target.id === 'track' && ev.target.scrollLeft !== 0) ev.target.scrollLeft = 0
   },
   true,
 )
@@ -1641,6 +1803,8 @@ async function showFound({ path, text }, words) {
   let dom = null
   for (let i = 0; i < 40 && !dom; i++) {
     if (desk?.path === path && desk.crepe) dom = desk.crepe.editor.ctx.get(editorViewCtx).dom
+    // A large note: the part with that line, drawn first.
+    else if (desk?.path === path && desk.big) dom = (await desk.big.find(md => md.includes(text.trim()))) ?? desk.q('.editor')
     else await new Promise(r => setTimeout(r, 50))
   }
   if (!dom) return
@@ -1758,7 +1922,12 @@ window.navetaCheck = async () => {
 
 // The sidebar stays open while a menu or a dialog is up; when the last one
 // goes, it closes only if the pointer is no longer over it.
-const sideBusy = () => !!document.querySelector('.ctx, .modal-back')
+const sideBusy = () => !!document.querySelector('.ctx, .modal-back') || performance.now() - drag.at < 1000
+// A note or folder dragged in the sidebar: its path, and when a drag last moved
+// (a drag going on keeps the sidebar open; nothing to clear if its end is lost).
+const DRAG = 'application/x-naveta-path'
+const drag = { path: null, at: -Infinity }
+document.addEventListener('dragover', () => (drag.at = performance.now()))
 const pointer = { x: -1, y: -1 }
 window.addEventListener('pointermove', ev => ((pointer.x = ev.clientX), (pointer.y = ev.clientY)), { passive: true })
 new MutationObserver(() => {
@@ -2005,6 +2174,8 @@ await Promise.all(
     if (p && d.tabs.length && !d.tabs.includes(p)) d.tabs[d.cur] = p
     else if (p && d.tabs.includes(p)) d.cur = d.tabs.indexOf(p)
     const right = saved?.right
+    // Only the desk in view opens now; the others wait until you go to them.
+    if (d.index !== active) return void ((p || right) && (d.pending = { path: p, right }))
     return (p ? d.open(p).catch(() => {}) : Promise.resolve()).then(() => right && d.openRight(right).catch(() => {}))
   }),
 )
