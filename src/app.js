@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { showPdf } from './pdf.js'
+import { noteHtml } from './export.js'
 import { showBase } from './base.js'
 import { parse as parseCsv, showCsv } from './csv.js'
 import { propsForm } from './props.js'
@@ -630,6 +631,24 @@ class Desk {
       toast(err.message)
     }
   }
+  // The note as one self-contained HTML file, built from what is on disk once
+  // any pending save has landed.
+  async downloadHtml(path) {
+    try {
+      await Promise.all(desks.flatMap(d => [d.flush(), d.right?.flush()]))
+      const r = await fetch(`/api/note?path=${encodeURIComponent(path)}`)
+      if (!r.ok) throw new Error('Could not read the note')
+      const md = toEditor((await r.json()).text.replace(FRONT, ''))
+      const html = await noteHtml(md, path, title(path))
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+      a.download = `${title(path)}.html`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    } catch (err) {
+      toast(err.message)
+    }
+  }
   async copyPath(path, how) {
     let text = path.slice(this.vault.length + 1)
     if (how === 'full') text = (await (await fetch(`/api/abs?path=${encodeURIComponent(path)}`)).json()).abs
@@ -694,6 +713,7 @@ class Desk {
         ['Move to…', () => this.moveItem(path)],
         null,
         copy(path),
+        ...(isNote(path) ? [['Download as HTML', () => this.downloadHtml(path)]] : []),
         null,
         ['Open in default app', () => api('/api/reveal', { path, open: true }).catch(e => toast(e.message))],
         [reveal, () => api('/api/reveal', { path }).catch(e => toast(e.message))],

@@ -20,4 +20,5 @@ One file per user-facing feature. Each says what the user sees, how they reach i
 - [Move by dragging](./tree-move.md): drag a note or folder onto a folder in the sidebar.
 - [Search](./search.md): find a note by name, and words inside notes.
 - [Images in notes](./images.md): paste or drop an image; it is kept in the vault and embedded.
+- [Download as HTML](./html-export.md): a note as one self-contained HTML file, images inside.
 - [PDFs](./pdf.md): view, zoom, shapes, signatures and form fields saved into the file, print.

@@ -4,6 +4,10 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Download as HTML: right-click a note in the sidebar to download it as one HTML file that opens anywhere, with no Naveta and no network. Images go inside the file; `[[links]]` and embedded notes keep only their text; callouts are boxes; the frontmatter is left out. The look is light, black and white, fit to read or print. A pending save lands first, so the file holds what you just typed. Not covered: several notes or a folder at once, rendered math.
+
 ### Fixed
 
 - A remembered note that was moved or deleted since the last visit no longer opens with a "Cannot open" banner. Naveta follows it to the one file of that name left in its vault, or forgets it. This covers tabs and the right pane too. A direct link (`?p=`) to a missing note still shows the banner.

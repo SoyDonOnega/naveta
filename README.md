@@ -92,7 +92,7 @@ It stays out of the way until you need it: move the pointer to the left edge of 
 - **+ Note** and **+ Folder** create one in the folder of the note you are on (`Cmd+Option+N`, `Cmd+Option+F`).
 - **The tree** lists folders first, then notes, as Obsidian does. The note you are on is highlighted and its folders open on their own. A folder you open stays open. Images, PDFs and HTML pages appear in grey next to the notes.
 - **Click** opens a note or file. **Cmd-click** opens it in a new tab.
-- **Right-click a note or file**: *Open in new tab*, *Open to the right* (two notes side by side), *Duplicate* (notes), *Move to…* (pick a folder by typing its name), *Copy path* (path in the vault, full path on disk or a `[[link]]` to paste in another note), *Open in default app*, *Reveal in Finder*, *Rename…* and *Delete*.
+- **Right-click a note or file**: *Open in new tab*, *Open to the right* (two notes side by side), *Duplicate* (notes), *Move to…* (pick a folder by typing its name), *Copy path* (path in the vault, full path on disk or a `[[link]]` to paste in another note), *Download as HTML* (notes: one file that opens anywhere, images inside), *Open in default app*, *Reveal in Finder*, *Rename…* and *Delete*.
 - **Right-click a folder**: *New note*, *New folder*, *Move to…*, *Copy path*, *Reveal in Finder*, *Rename…* and *Delete*. Right-click the empty space below the tree to create at the top of the vault.
 - **Renaming or moving** a note, file or folder updates the `[[links]]` to it in the other notes of the vault, as Obsidian does. **Delete** moves it to a trash folder (by default the vault's `.trash`, as in Obsidian). Nothing is erased.
 - **Changes made elsewhere** (in Obsidian, on your phone, by your agent) show up in the tree on their own.
