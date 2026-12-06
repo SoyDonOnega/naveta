@@ -2,6 +2,12 @@
 
 What changed in each version of Naveta, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Naveta uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, any version may change how things work.
 
+## [Unreleased]
+
+### Fixed
+
+- A remembered note that was moved or deleted since the last visit no longer opens with a "Cannot open" banner. Naveta follows it to the one file of that name left in its vault, or forgets it. This covers tabs and the right pane too. A direct link (`?p=`) to a missing note still shows the banner.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

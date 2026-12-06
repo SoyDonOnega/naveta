@@ -2333,17 +2333,29 @@ const startPath = params.get('p')
 const startDesk = desks.findIndex(d => d.vault === (startPath?.split('/')[0] ?? params.get('d')))
 active = startDesk !== -1 ? startDesk : Math.min(remembered.active ?? 0, desks.length - 1)
 show(active, 0, false)
+// A remembered note may have moved or gone since the last visit: follow it to
+// the one file of that name left in its vault, or forget it.
+const files = []
+const collect = n => (n.children ? n.children.forEach(collect) : files.push(n.path))
+tree.forEach(collect)
+const current = p => {
+  if (!p || files.includes(p)) return p ?? null
+  const [vault] = p.split('/')
+  const name = p.split('/').pop()
+  const same = files.filter(f => f.startsWith(`${vault}/`) && f.split('/').pop() === name)
+  return same.length === 1 ? same[0] : null
+}
 await Promise.all(
   desks.map(d => {
     const saved = remembered.tabs?.[d.vault]
     if (saved?.list?.length) {
-      d.tabs = saved.list.filter(p => state.byName.has(title(p).toLowerCase()))
+      d.tabs = [...new Set(saved.list.map(current).filter(Boolean))]
       d.cur = Math.min(saved.cur ?? 0, Math.max(0, d.tabs.length - 1))
     }
-    let p = startPath?.startsWith(`${d.vault}/`) ? startPath : (d.tabs[d.cur] ?? remembered.paths?.[d.vault])
+    let p = startPath?.startsWith(`${d.vault}/`) ? startPath : (d.tabs[d.cur] ?? current(remembered.paths?.[d.vault]))
     if (p && d.tabs.length && !d.tabs.includes(p)) d.tabs[d.cur] = p
     else if (p && d.tabs.includes(p)) d.cur = d.tabs.indexOf(p)
-    const right = saved?.right
+    const right = current(saved?.right)
     // Only the desk in view opens now; the others wait until you go to them.
     if (d.index !== active) return void ((p || right) && (d.pending = { path: p, right }))
     return (p ? d.open(p).catch(() => {}) : Promise.resolve()).then(() => right && d.openRight(right).catch(() => {}))
