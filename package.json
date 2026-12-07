@@ -9,6 +9,7 @@
     "start": "node server.js",
     "setup": "npm install --silent && node scripts/setup.js",
     "demo": "npm install --silent && npm run build --silent && NAVETA_CONFIG=demo/naveta.demo.json node server.js",
+    "skill": "node scripts/skill.js",
     "test": "playwright test"
   },
   "dependencies": {

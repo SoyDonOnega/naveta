@@ -158,6 +158,8 @@ Or run `npm start` and open `http://127.0.0.1:4321` in any browser.
 
 Without questions: `npm run setup -- --root ~/Notes --project ~/Notes --yes`
 
+`/naveta` in every session, whatever folder it is open on (or none): `npm run skill -- --user`. It installs the skill in `~/.agents/skills/` and `~/.claude/skills/` and changes nothing else. The setup asks the same at the end (`--user` answers yes).
+
 ### Vaults in different places
 
 Each folder you open is its own Naveta, on its own port, in its own browser tab. The tab always carries the folder's name, so with a work vault on Google Drive and a diary on iCloud you see *Work* and *Diario* side by side and each stays where it is. Open another one with `/naveta <folder>`. The ones already open keep running. Vaults opened this way start with the plain look.

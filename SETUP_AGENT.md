@@ -29,7 +29,7 @@ cd ~/naveta && npm run setup -- --root "<vault folder>" --project "<folder you a
 
 If they chose an order other than alphabetical, edit `"vaults"` in `~/naveta/naveta.config.json` to that order.
 
-The setup also installs the `/naveta` skill in `<folder you are open on>/.agents/skills/naveta/` and `.claude/skills/naveta/`, each with an `install.json` that says where Naveta is. It shows up after a new session.
+The setup also installs the `/naveta` skill in `<folder you are open on>/.agents/skills/naveta/` and `.claude/skills/naveta/`, each with an `install.json` that says where Naveta is. It shows up after a new session. If the person wants `/naveta` in every session, not only in that folder, also run `cd ~/naveta && npm run skill -- --user`.
 
 ## 4. Check before the first edit
 

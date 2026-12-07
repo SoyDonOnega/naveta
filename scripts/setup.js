@@ -5,19 +5,21 @@
 // a `naveta: <folder>` entry to .claude/launch.json for Claude Code's browser pane.
 //
 //   npm run setup                                   asks for the paths
-//   npm run setup -- --root <folder> --project <folder> [--port 4321] [--yes]
+//   npm run setup -- --root <folder> --project <folder> [--port 4321] [--user] [--yes]
 //
 // --root     the folder that holds your vault(s): a folder with several vaults
 //            in it, or a single vault (a folder with .obsidian/ inside)
 // --project  the folder you open in your coding agent; the skill goes there
 //            (defaults to --root)
-import { readFile, writeFile, readdir, stat, mkdir, copyFile } from 'node:fs/promises'
+// --user     also installs the skill in your home folder, for every session
+import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, dirname, basename, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline/promises'
 import { execSync } from 'node:child_process'
 import { createServer as createNetServer } from 'node:net'
+import { installSkill } from './skill.js'
 
 const HERE = resolve(dirname(new URL(import.meta.url).pathname), '..')
 const args = Object.fromEntries(
@@ -113,19 +115,15 @@ console.log(`Wrote ${launchPath}`)
 
 // 5. The /naveta skill: .agents/skills for agents that follow the Agent
 // Skills format, .claude/skills for Claude Code. install.json tells the
-// skill where Naveta is.
-const skillFrom = join(HERE, 'skills', 'naveta')
-for (const base of ['.agents', '.claude']) {
-  const skillTo = join(project, base, 'skills', 'naveta')
-  await mkdir(skillTo, { recursive: true })
-  for (const f of await readdir(skillFrom)) await copyFile(join(skillFrom, f), join(skillTo, f))
-  await writeFile(join(skillTo, 'install.json'), `${JSON.stringify({ folder: HERE, port }, null, 2)}\n`)
-  console.log(`Installed the /naveta skill in ${skillTo}`)
-}
+// skill where Naveta is. With --user (or a yes), also in your home folder,
+// so /naveta shows up in every session, whatever folder it is open on.
+for (const to of await installSkill(project, port)) console.log(`Installed the /naveta skill in ${to}`)
+const user = args.user || /^y/i.test(await ask('Also install /naveta for every session, in any folder? (y/n)', 'n'))
+if (user) for (const to of await installSkill(homedir(), port)) console.log(`Installed the /naveta skill in ${to}`)
 
 rl.close()
 console.log(`
-Done. In your coding agent, opened on ${project}, type:
+Done. In your coding agent, opened on ${user ? 'any folder' : project}, type:
   /naveta              open it beside the chat
   /naveta Notes        use the folder called Notes (its vaults become desks)
   /naveta open league  open the note that matches "league"

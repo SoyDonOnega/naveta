@@ -6,6 +6,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ### Added
 
+- `/naveta` in every session: `npm run skill -- --user` installs the skill in your home folder (`~/.agents/skills/`, `~/.claude/skills/`), so it shows up whatever folder the agent is open on, or none. The setup asks the same at the end (`--user`). With no `launch.json` entry, the skill starts Naveta in the background and opens its address. `npm run skill -- --project <folder>` refreshes the copy in one folder.
 - Download as HTML: right-click a note in the sidebar to download it as one HTML file that opens anywhere, with no Naveta and no network. Images go inside the file; `[[links]]` and embedded notes keep only their text; callouts are boxes; the frontmatter is left out. The look is light, black and white, fit to read or print. A pending save lands first, so the file holds what you just typed. Not covered: several notes or a folder at once, rendered math.
 
 ### Fixed
