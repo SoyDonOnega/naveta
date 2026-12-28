@@ -10,6 +10,7 @@ One file per user-facing feature. Each says what the user sees, how they reach i
 
 ## Features
 
+- [Install folder](./install.md): Naveta runs from a folder with spaces or accents in its path.
 - [Edit and save](./edit-save.md): typing in a note saves only what changed; undo restores the file.
 - [Properties](./properties.md): the frontmatter as fields; edits change only their own lines.
 - [Table of contents](./toc.md): `/` inserts a list of heading links that follows the headings.

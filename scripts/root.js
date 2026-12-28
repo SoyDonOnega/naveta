@@ -15,12 +15,13 @@
 // The search looks at the folder the agent is in (--from), your home folder
 // and cloud folders (Google Drive, OneDrive, Dropbox, iCloud), a few levels
 // deep. It reads folder names only, never notes.
+import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises'
 import { join, resolve, dirname, basename } from 'node:path'
 import { homedir } from 'node:os'
 import { createServer as createNetServer } from 'node:net'
 
-const HERE = resolve(dirname(new URL(import.meta.url).pathname), '..')
+const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MAIN = join(HERE, 'naveta.config.json')
 const INSTANCES = join(HERE, 'instances')
 const SKIP = new Set(['node_modules', 'Library', 'Applications', '.Trash'])

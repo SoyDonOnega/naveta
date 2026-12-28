@@ -1,8 +1,9 @@
 // The file API: a save is all or nothing, conflicts are refused, and the
 // server says which Naveta it is.
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { readFile, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { startNaveta } from './naveta.js'
 
@@ -52,7 +53,7 @@ test('a save leaves no hidden file behind and keeps the note visible', async () 
 
 test('the server says which Naveta it is', async () => {
   const c = await (await fetch(`${n.url}/api/config`)).json()
-  expect(c.folder).toBe(resolve(new URL('..', import.meta.url).pathname))
+  expect(c.folder).toBe(fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''))
   expect(c.config).toBe(n.config)
 })
 
@@ -65,4 +66,33 @@ test('a second Naveta on a busy port stops with a clear message', async () => {
   const code = await new Promise(r => other.once('exit', r))
   expect(code).toBe(1)
   expect(err).toContain('already in use')
+})
+
+test('two saves of one note at once: one lands whole, the other is refused', async () => {
+  const path = 'Ideas/Coffee Robot.md'
+  for (let i = 0; i < 20; i++) {
+    const { mtimeMs } = await note(path)
+    const texts = [`${'a'.repeat(6000)}${i}\n`, `${'b'.repeat(5000)}${i}\n`]
+    const status = await Promise.all(texts.map(text => put({ path, text, mtimeMs }).then(r => r.status)))
+    expect([...status].sort()).toEqual([200, 409])
+    expect(await readFile(join(n.vaults, path), 'utf8')).toBe(texts[status.indexOf(200)])
+  }
+})
+
+test('a move rewrites links, but not the ones written inside code', async () => {
+  const text = [
+    'See [[Coffee Robot]] and [[Coffee Robot#The `brew` step|brew]].',
+    'Inline `[[Coffee Robot]]` stays.',
+    '```', '[[Coffee Robot]]', '```',
+    '> ~~~', '> ![[Coffee Robot]]', '> ~~~',
+    'After [[Coffee Robot]].', '',
+  ].join('\r\n')
+  await writeFile(join(n.vaults, 'Ideas', 'Links.md'), text)
+  const r = await fetch(`${n.url}/api/rename`, { method: 'POST', body: JSON.stringify({ from: 'Ideas/Coffee Robot.md', to: 'Ideas/Tea Robot.md' }) })
+  expect(r.status).toBe(200)
+  expect(await readFile(join(n.vaults, 'Ideas', 'Links.md'), 'utf8')).toBe(
+    text
+      .replace('See [[Coffee Robot]] and [[Coffee Robot#', 'See [[Tea Robot]] and [[Tea Robot#')
+      .replace('After [[Coffee Robot]]', 'After [[Tea Robot]]'),
+  )
 })

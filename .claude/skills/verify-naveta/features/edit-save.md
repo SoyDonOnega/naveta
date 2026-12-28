@@ -7,6 +7,7 @@ A note opens formatted and editable. About a second after the user stops typing,
 - `edit-type` typed text reaches the file in that block only.
 - `edit-undo` undo returns the file to its previous bytes.
 - `edit-readonly` a note the editor cannot line up block by block opens read-only with a banner (not driven yet).
+- `edit-twice` two saves of one file at once (two windows or panes): one lands whole, the other is refused as "changed on disk". Never a mix. Not driven: the timing cannot be set by hand; `tests/save.spec.js` sends both at once. Not covered: two Naveta servers on the same folder.
 
 ## How to get to it (user POV)
 

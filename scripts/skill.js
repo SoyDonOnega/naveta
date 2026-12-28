@@ -8,11 +8,12 @@
 //
 // .agents/skills is read by agents that follow the Agent Skills format,
 // .claude/skills by Claude Code. Run it again after an update to refresh the copies.
+import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, readdir, mkdir, copyFile } from 'node:fs/promises'
 import { join, dirname, resolve } from 'node:path'
 import { homedir } from 'node:os'
 
-const HERE = resolve(dirname(new URL(import.meta.url).pathname), '..')
+const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 // Copies skills/naveta into <base>/.agents/skills/naveta and <base>/.claude/skills/naveta.
 export async function installSkill(base, port) {
@@ -28,7 +29,7 @@ export async function installSkill(base, port) {
   return done
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2)
   const project = argv.includes('--project') ? argv[argv.indexOf('--project') + 1] : undefined
   if (!argv.includes('--user') && !project) {

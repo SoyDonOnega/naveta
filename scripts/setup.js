@@ -12,6 +12,7 @@
 // --project  the folder you open in your coding agent; the skill goes there
 //            (defaults to --root)
 // --user     also installs the skill in your home folder, for every session
+import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, dirname, basename, resolve } from 'node:path'
@@ -21,7 +22,7 @@ import { execSync } from 'node:child_process'
 import { createServer as createNetServer } from 'node:net'
 import { installSkill } from './skill.js'
 
-const HERE = resolve(dirname(new URL(import.meta.url).pathname), '..')
+const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => {
     if (a.startsWith('--')) acc.push([a.slice(2), all[i + 1]?.startsWith('--') || all[i + 1] === undefined ? true : all[i + 1]])

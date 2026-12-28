@@ -8,8 +8,10 @@ import { brotliCompressSync, constants as Z } from 'node:zlib'
 import { join, extname, basename, dirname, sep, isAbsolute, resolve } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { execFile } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { CODE } from './src/code.js'
 
-const HERE = dirname(new URL(import.meta.url).pathname)
+const HERE = dirname(fileURLToPath(import.meta.url))
 const PUBLIC = join(HERE, 'public')
 const CUSTOM = join(HERE, 'custom')
 const BACKUPS = join(tmpdir(), 'naveta-backups')
@@ -269,6 +271,17 @@ try {
   // checked again on every fresh look instead
 }
 
+// One write at a time per file: each job (look at the file, then write it)
+// runs after the one before it has finished. Without this, two saves of one
+// note share the hidden file below and leave a mix of both.
+const queues = new Map()
+function oneAtATime(file, job) {
+  const run = (queues.get(file) ?? Promise.resolve()).then(job)
+  const tail = run.catch(() => {}).then(() => queues.get(file) === tail && queues.delete(file))
+  queues.set(file, tail)
+  return run
+}
+
 // One copy of the original per note per server run, before its first write.
 async function backupOnce(real) {
   if (backedUp.has(real)) return
@@ -316,33 +329,39 @@ async function relink(from, to) {
   }
   collect((await cachedTree(true)).tree.find(v => v.name === vault)?.children ?? [])
   const byName = !isDir && !items.some(p => p !== to && low(p.split('/').pop()) === oldBase)
+  // Code and links in one pass, so whichever starts first wins: a link inside
+  // code stays text, and a link to a heading that has `code` in it is still a link.
+  const codeOrLink = new RegExp(`${CODE.source}|(!?)\\[\\[([^\\]\\n]+?)\\]\\]`, CODE.flags)
+  const moved = (whole, _fence, _tick, bang, inner) => {
+    if (inner === undefined) return whole // code
+    const m = inner.match(/^([^#|]*?)(#[^|]*?)?(\\?\|[\s\S]*)?$/)
+    if (!m) return whole
+    const [, raw, hash = '', alias = ''] = m
+    const t = raw.trim()
+    if (!t) return whole
+    const md = /\.md$/i.test(t) ? '.md' : ''
+    let out = null
+    if (isDir) {
+      if (t.toLowerCase().startsWith(`${oldRel.toLowerCase()}/`)) out = newRel + t.slice(oldRel.length)
+    } else if (low(t) === low(oldRel)) {
+      out = strip(newRel) + md
+    } else if (!t.includes('/') && low(t) === oldBase && byName) {
+      out = strip(b.at(-1)) + md
+    }
+    return out === null || out === t ? whole : `${bang}[[${out}${hash}${alias}]]`
+  }
   let count = 0
   for (const rel of notes) {
     const real = join(ROOT, rel)
-    const text = await readFile(real, 'utf8').catch(() => null)
-    if (text === null) continue
-    const next = text.replace(/(!?)\[\[([^\]\n]+?)\]\]/g, (whole, bang, inner) => {
-      const m = inner.match(/^([^#|]*?)(#[^|]*?)?(\\?\|[\s\S]*)?$/)
-      if (!m) return whole
-      const [, raw, hash = '', alias = ''] = m
-      const t = raw.trim()
-      if (!t) return whole
-      const md = /\.md$/i.test(t) ? '.md' : ''
-      let out = null
-      if (isDir) {
-        if (t.toLowerCase().startsWith(`${oldRel.toLowerCase()}/`)) out = newRel + t.slice(oldRel.length)
-      } else if (low(t) === low(oldRel)) {
-        out = strip(newRel) + md
-      } else if (!t.includes('/') && low(t) === oldBase && byName) {
-        out = strip(b.at(-1)) + md
-      }
-      return out === null || out === t ? whole : `${bang}[[${out}${hash}${alias}]]`
-    })
-    if (next !== text) {
+    await oneAtATime(await realpath(real).catch(() => real), async () => {
+      const text = await readFile(real, 'utf8').catch(() => null)
+      if (text === null) return
+      const next = text.replace(codeOrLink, moved)
+      if (next === text) return
       await backupOnce(real)
       await writeNote(real, next)
       count++
-    }
+    })
   }
   return count
 }
@@ -528,8 +547,6 @@ createServer(async (req, res) => {
       const path = url.searchParams.get('path')
       if (extname(path ?? '').toLowerCase() !== '.pdf') throw new Error('not a .pdf file')
       const real = await inside(path, { kind: 'file' })
-      const s = await stat(real)
-      if (s.mtimeMs !== Number(url.searchParams.get('mtimeMs'))) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
       const chunks = []
       let size = 0
       for await (const c of req) {
@@ -539,9 +556,13 @@ createServer(async (req, res) => {
       }
       const pdf = Buffer.concat(chunks)
       if (pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error('not a PDF')
-      await backupOnce(real)
-      await writeNote(real, pdf)
-      return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
+      return await oneAtATime(real, async () => {
+        const s = await stat(real)
+        if (s.mtimeMs !== Number(url.searchParams.get('mtimeMs'))) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
+        await backupOnce(real)
+        await writeNote(real, pdf)
+        return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
+      })
     }
 
     if (url.pathname === '/api/note' && req.method === 'PUT') {
@@ -549,12 +570,14 @@ createServer(async (req, res) => {
       // Notes, and CSV files edited as tables: nothing else is written here.
       const csv = typeof path === 'string' && extname(path).toLowerCase() === '.csv'
       const real = await inside(path, { kind: csv ? 'file' : 'note' })
-      const s = await stat(real)
-      if (s.mtimeMs !== mtimeMs) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
       if (typeof text !== 'string') throw new Error('bad text')
-      await backupOnce(real)
-      await writeNote(real, text)
-      return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
+      return await oneAtATime(real, async () => {
+        const s = await stat(real)
+        if (s.mtimeMs !== mtimeMs) return send(res, 409, { error: 'changed on disk', mtimeMs: s.mtimeMs })
+        await backupOnce(real)
+        await writeNote(real, text)
+        return send(res, 200, { mtimeMs: (await stat(real)).mtimeMs })
+      })
     }
 
     // An image pasted or dropped into a note: saved in the vault's attachments

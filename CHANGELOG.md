@@ -11,6 +11,9 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 ### Fixed
 
+- Two saves of one file at the same moment (two windows or panes) could leave a mix of both or a cut file. Saves of a file now go one at a time: the second is refused as changed on disk. Two Naveta servers on the same folder are not covered.
+- Cloned into a folder with a space or an accent in its path, the page never loaded and `npm run setup` and `npm run skill` failed.
+- Renaming or moving a note no longer rewrites `[[links]]` written inside code.
 - A remembered note that was moved or deleted since the last visit no longer opens with a "Cannot open" banner. Naveta follows it to the one file of that name left in its vault, or forgets it. This covers tabs and the right pane too. A direct link (`?p=`) to a missing note still shows the banner.
 
 ## [0.3.0] - 2026-12-05

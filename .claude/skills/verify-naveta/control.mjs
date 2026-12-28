@@ -11,8 +11,9 @@ import { cp, mkdir, readFile, readdir, rm, stat, writeFile, appendFile } from 'n
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const SKILL = dirname(new URL(import.meta.url).pathname)
+const SKILL = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(SKILL, '../../..')
 const BASE = join(tmpdir(), 'naveta-verify')
 const [cmd, runId, journey] = process.argv.slice(2)

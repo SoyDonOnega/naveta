@@ -1,9 +1,11 @@
 // Drag a note onto a folder in the sidebar: the folder is marked and opens, the sidebar stays, the note moves.
 // Playwright's own drag sends dragover only on release, so the held drag is played
 // with the browser's drag events (dragstart, dragover every 100 ms, drop, dragend).
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 export default async ({ page, expect, shot, step, openNote, run }) => {
+  const links = join(run.vaults, 'Work/Links.md')
+  writeFileSync(links, 'See [[Formatting]].\n\n```\n[[Formatting]]\n```\n')
   await openNote('Work/Welcome.md')
   await page.mouse.move(6, 400, { steps: 4 })
   await page.mouse.move(100, 400, { steps: 4 })
@@ -38,5 +40,7 @@ export default async ({ page, expect, shot, step, openNote, run }) => {
   await expect(tree.locator('a[data-path="Work/Projects/Formatting.md"]')).toBeVisible()
   await expect(to).not.toHaveClass(/drop-into/)
   step('release', 'Work/Projects/Formatting.md on disk, shown in the tree, mark cleared')
+  await expect.poll(() => readFileSync(links, 'utf8')).toBe('See [[Projects/Formatting]].\n\n```\n[[Formatting]]\n```\n')
+  step('links in Work/Links.md', 'the link in the text follows; the one in the code block is as written')
   await shot('moved')
 }

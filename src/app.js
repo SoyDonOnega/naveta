@@ -8,6 +8,7 @@ import { Plugin, PluginKey, Selection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
+import { CODE } from './code.js'
 import { showPdf } from './pdf.js'
 import { noteHtml } from './export.js'
 import { showBase } from './base.js'
@@ -37,7 +38,6 @@ const title = p => p.split('/').pop().replace(/\.md$/i, '')
 
 // Apply fn to the text outside code (fenced blocks and `inline code`), so a
 // [[link]] written inside code stays text.
-const CODE = /^[ \t>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t>]*\1[ \t]*(?=\n|$)|$(?![\s\S]))|(`+)(?!`)[^\n]*?\2(?!`)/gm
 function outsideCode(md, fn) {
   let out = ''
   let last = 0

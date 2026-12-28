@@ -5,8 +5,9 @@ import { cp, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const HERE = join(dirname(new URL(import.meta.url).pathname), '..')
+const HERE = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const freePort = () =>
   new Promise(ok => {
