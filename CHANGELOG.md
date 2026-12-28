@@ -2,7 +2,7 @@
 
 What changed in each version of Naveta, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Naveta uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, any version may change how things work.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-28
 
 ### Added
 
@@ -90,6 +90,7 @@ What changed in each version of Naveta, newest first. The format follows [Keep a
 
 - First version to try: your vaults as editable pages next to your coding agent, one desk per vault, notes that save byte for byte, `/naveta <folder>` to open another folder in its own tab and looks changed by asking in plain words.
 
+[0.4.0]: https://github.com/SoyDonOnega/naveta/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SoyDonOnega/naveta/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SoyDonOnega/naveta/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SoyDonOnega/naveta/compare/v0.1.0...v0.1.1

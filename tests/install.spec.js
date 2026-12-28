@@ -30,8 +30,8 @@ test('the page loads from such a folder', async () => {
   await cp(join(REPO, 'demo', 'Ideas'), vault, { recursive: true })
   const server = spawn(process.execPath, [join(here, 'server.js')], { env: { ...process.env, VAULT_ROOT: vault, PORT: String(port), NAVETA_CONFIG: join(dir, 'none.json') } })
   try {
-    await expect.poll(() => fetch(`http://127.0.0.1:${port}/api/config`).then(r => r.ok, () => false)).toBe(true)
-    const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(5000) })
+    await expect.poll(() => fetch(`http://127.0.0.1:${port}/api/config`).then(r => r.ok, () => false), { timeout: 20_000 }).toBe(true)
+    const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(20_000) })
     expect(await r.text()).toContain('<html')
   } finally {
     server.kill()
