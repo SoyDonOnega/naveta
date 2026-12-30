@@ -4,7 +4,7 @@
 
 ▶ The 67-second tour. It starts muted: turn the sound on in the player.
 
-https://github.com/user-attachments/assets/d6cdc383-cbf2-4244-a60e-0d0f2496ce29
+https://github.com/user-attachments/assets/9947a27f-d9ee-4b71-8727-a0b1cdc7a3ad
 
 - **Your notes, next to your agent.** You and your agent work on the same `.md` file. It adds a line, you tick a box, it reads what is left: each sees the other's change at once.
 - **With the best look.** The same file opens as a formatted page. You write straight onto it, with no separate edit mode. The file keeps its plain Markdown.
